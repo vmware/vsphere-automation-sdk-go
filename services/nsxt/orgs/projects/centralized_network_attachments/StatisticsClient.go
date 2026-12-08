@@ -26,6 +26,7 @@ type StatisticsClient interface {
 	// @param orgIdParam Org id (required)
 	// @param projectIdParam Project id (required)
 	// @param cnaIdParam Centralized network attachment id (required)
+	// @param enforcementPointPathParam Enforcement point path, forward slashes must be escaped using %2F. Optional on a Local Manager. Required on a Global Manager, except for a discovered-site path. (optional)
 	// @return com.vmware.nsx_policy.model.CentralizedNetworkAttachmentStatisticsListResult
 	//
 	// @throws InvalidRequest  Bad Request, Precondition Failed
@@ -34,7 +35,7 @@ type StatisticsClient interface {
 	// @throws ServiceUnavailable  Service Unavailable
 	// @throws InternalServerError  Internal Server Error
 	// @throws NotFound  Not Found
-	List(orgIdParam string, projectIdParam string, cnaIdParam string) (nsx_policyModel.CentralizedNetworkAttachmentStatisticsListResult, error)
+	List(orgIdParam string, projectIdParam string, cnaIdParam string, enforcementPointPathParam *string) (nsx_policyModel.CentralizedNetworkAttachmentStatisticsListResult, error)
 }
 
 type statisticsClient struct {
@@ -62,7 +63,7 @@ func (sIface *statisticsClient) GetErrorBindingType(errorName string) vapiBindin
 	return vapiStdErrors_.ERROR_BINDINGS_MAP[errorName]
 }
 
-func (sIface *statisticsClient) List(orgIdParam string, projectIdParam string, cnaIdParam string) (nsx_policyModel.CentralizedNetworkAttachmentStatisticsListResult, error) {
+func (sIface *statisticsClient) List(orgIdParam string, projectIdParam string, cnaIdParam string, enforcementPointPathParam *string) (nsx_policyModel.CentralizedNetworkAttachmentStatisticsListResult, error) {
 	typeConverter := sIface.connector.TypeConverter()
 	executionContext := sIface.connector.NewExecutionContext()
 	operationRestMetaData := statisticsListRestMetadata()
@@ -73,6 +74,7 @@ func (sIface *statisticsClient) List(orgIdParam string, projectIdParam string, c
 	sv.AddStructField("OrgId", orgIdParam)
 	sv.AddStructField("ProjectId", projectIdParam)
 	sv.AddStructField("CnaId", cnaIdParam)
+	sv.AddStructField("EnforcementPointPath", enforcementPointPathParam)
 	inputDataValue, inputError := sv.GetStructValue()
 	if inputError != nil {
 		var emptyOutput nsx_policyModel.CentralizedNetworkAttachmentStatisticsListResult

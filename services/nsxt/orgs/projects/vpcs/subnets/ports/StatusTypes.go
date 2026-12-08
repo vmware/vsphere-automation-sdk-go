@@ -81,7 +81,7 @@ func statusGetInputType() vapiBindings_.StructType {
 }
 
 func StatusGetOutputType() vapiBindings_.BindingType {
-	return vapiBindings_.NewReferenceType(nsx_policyModel.SegmentPortStatusBindingType)
+	return vapiBindings_.NewReferenceType(nsx_policyModel.VpcSubnetPortStatusBindingType)
 }
 
 func statusGetRestMetadata() vapiProtocol_.OperationRestMetadata {

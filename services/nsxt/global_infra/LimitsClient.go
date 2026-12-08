@@ -21,18 +21,6 @@ const _ = vapiCore_.SupportedByRuntimeVersion2
 
 type LimitsClient interface {
 
-	// Deletes a limit definition with id limit-id.
-	//
-	// @param limitIdParam (required)
-	//
-	// @throws InvalidRequest  Bad Request, Precondition Failed
-	// @throws TimedOut  Gateway Timeout
-	// @throws Unauthorized  Forbidden
-	// @throws ServiceUnavailable  Service Unavailable
-	// @throws InternalServerError  Internal Server Error
-	// @throws NotFound  Not Found
-	Delete(limitIdParam string) error
-
 	// Returns details of a limit definition for a valid limit-id. A limit definition will have different types of limits that will be applied to policies at the time of their creation.
 	//
 	// @param limitIdParam (required)
@@ -65,34 +53,6 @@ type LimitsClient interface {
 	// @throws InternalServerError  Internal Server Error
 	// @throws NotFound  Not Found
 	List(cursorParam *string, includeConflictsParam *bool, includeMarkForDeleteObjectsParam *bool, includedFieldsParam *string, isDefaultParam *bool, pageSizeParam *int64, sortAscendingParam *bool, sortByParam *string) (nsx_policyModel.LimitListResult, error)
-
-	// API to create or update a limit definition. If the object with the ID already exists, it will be updated.
-	//
-	// @param limitIdParam (required)
-	// @param limitParam (required)
-	// @return com.vmware.nsx_policy.model.Limit
-	//
-	// @throws InvalidRequest  Bad Request, Precondition Failed
-	// @throws TimedOut  Gateway Timeout
-	// @throws Unauthorized  Forbidden
-	// @throws ServiceUnavailable  Service Unavailable
-	// @throws InternalServerError  Internal Server Error
-	// @throws NotFound  Not Found
-	Patch(limitIdParam string, limitParam nsx_policyModel.Limit) (nsx_policyModel.Limit, error)
-
-	// API to create or update a limit definition. If the limit with the limit-id already exists, it will be updated. If the limit-id doesn't exist then it creates a new limit object.
-	//
-	// @param limitIdParam (required)
-	// @param limitParam (required)
-	// @return com.vmware.nsx_policy.model.Limit
-	//
-	// @throws InvalidRequest  Bad Request, Precondition Failed
-	// @throws TimedOut  Gateway Timeout
-	// @throws Unauthorized  Forbidden
-	// @throws ServiceUnavailable  Service Unavailable
-	// @throws InternalServerError  Internal Server Error
-	// @throws NotFound  Not Found
-	Update(limitIdParam string, limitParam nsx_policyModel.Limit) (nsx_policyModel.Limit, error)
 }
 
 type limitsClient struct {
@@ -104,11 +64,8 @@ type limitsClient struct {
 func NewLimitsClient(connector vapiProtocolClient_.Connector) *limitsClient {
 	interfaceIdentifier := vapiCore_.NewInterfaceIdentifier("com.vmware.nsx_policy.global_infra.limits")
 	methodIdentifiers := map[string]vapiCore_.MethodIdentifier{
-		"delete": vapiCore_.NewMethodIdentifier(interfaceIdentifier, "delete"),
-		"get":    vapiCore_.NewMethodIdentifier(interfaceIdentifier, "get"),
-		"list":   vapiCore_.NewMethodIdentifier(interfaceIdentifier, "list"),
-		"patch":  vapiCore_.NewMethodIdentifier(interfaceIdentifier, "patch"),
-		"update": vapiCore_.NewMethodIdentifier(interfaceIdentifier, "update"),
+		"get":  vapiCore_.NewMethodIdentifier(interfaceIdentifier, "get"),
+		"list": vapiCore_.NewMethodIdentifier(interfaceIdentifier, "list"),
 	}
 	interfaceDefinition := vapiCore_.NewInterfaceDefinition(interfaceIdentifier, methodIdentifiers)
 	errorsBindingMap := make(map[string]vapiBindings_.BindingType)
@@ -122,32 +79,6 @@ func (lIface *limitsClient) GetErrorBindingType(errorName string) vapiBindings_.
 		return entry
 	}
 	return vapiStdErrors_.ERROR_BINDINGS_MAP[errorName]
-}
-
-func (lIface *limitsClient) Delete(limitIdParam string) error {
-	typeConverter := lIface.connector.TypeConverter()
-	executionContext := lIface.connector.NewExecutionContext()
-	operationRestMetaData := limitsDeleteRestMetadata()
-	executionContext.SetConnectionMetadata(vapiCore_.RESTMetadataKey, operationRestMetaData)
-	executionContext.SetConnectionMetadata(vapiCore_.ResponseTypeKey, vapiCore_.NewResponseType(true, false))
-
-	sv := vapiBindings_.NewStructValueBuilder(limitsDeleteInputType(), typeConverter)
-	sv.AddStructField("LimitId", limitIdParam)
-	inputDataValue, inputError := sv.GetStructValue()
-	if inputError != nil {
-		return vapiBindings_.VAPIerrorsToError(inputError)
-	}
-
-	methodResult := lIface.connector.GetApiProvider().Invoke("com.vmware.nsx_policy.global_infra.limits", "delete", inputDataValue, executionContext)
-	if methodResult.IsSuccess() {
-		return nil
-	} else {
-		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), lIface.GetErrorBindingType(methodResult.Error().Name()))
-		if errorInError != nil {
-			return vapiBindings_.VAPIerrorsToError(errorInError)
-		}
-		return methodError.(error)
-	}
 }
 
 func (lIface *limitsClient) Get(limitIdParam string) (nsx_policyModel.Limit, error) {
@@ -212,72 +143,6 @@ func (lIface *limitsClient) List(cursorParam *string, includeConflictsParam *boo
 			return emptyOutput, vapiBindings_.VAPIerrorsToError(errorInOutput)
 		}
 		return output.(nsx_policyModel.LimitListResult), nil
-	} else {
-		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), lIface.GetErrorBindingType(methodResult.Error().Name()))
-		if errorInError != nil {
-			return emptyOutput, vapiBindings_.VAPIerrorsToError(errorInError)
-		}
-		return emptyOutput, methodError.(error)
-	}
-}
-
-func (lIface *limitsClient) Patch(limitIdParam string, limitParam nsx_policyModel.Limit) (nsx_policyModel.Limit, error) {
-	typeConverter := lIface.connector.TypeConverter()
-	executionContext := lIface.connector.NewExecutionContext()
-	operationRestMetaData := limitsPatchRestMetadata()
-	executionContext.SetConnectionMetadata(vapiCore_.RESTMetadataKey, operationRestMetaData)
-	executionContext.SetConnectionMetadata(vapiCore_.ResponseTypeKey, vapiCore_.NewResponseType(true, false))
-
-	sv := vapiBindings_.NewStructValueBuilder(limitsPatchInputType(), typeConverter)
-	sv.AddStructField("LimitId", limitIdParam)
-	sv.AddStructField("Limit", limitParam)
-	inputDataValue, inputError := sv.GetStructValue()
-	if inputError != nil {
-		var emptyOutput nsx_policyModel.Limit
-		return emptyOutput, vapiBindings_.VAPIerrorsToError(inputError)
-	}
-
-	methodResult := lIface.connector.GetApiProvider().Invoke("com.vmware.nsx_policy.global_infra.limits", "patch", inputDataValue, executionContext)
-	var emptyOutput nsx_policyModel.Limit
-	if methodResult.IsSuccess() {
-		output, errorInOutput := typeConverter.ConvertToGolang(methodResult.Output(), LimitsPatchOutputType())
-		if errorInOutput != nil {
-			return emptyOutput, vapiBindings_.VAPIerrorsToError(errorInOutput)
-		}
-		return output.(nsx_policyModel.Limit), nil
-	} else {
-		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), lIface.GetErrorBindingType(methodResult.Error().Name()))
-		if errorInError != nil {
-			return emptyOutput, vapiBindings_.VAPIerrorsToError(errorInError)
-		}
-		return emptyOutput, methodError.(error)
-	}
-}
-
-func (lIface *limitsClient) Update(limitIdParam string, limitParam nsx_policyModel.Limit) (nsx_policyModel.Limit, error) {
-	typeConverter := lIface.connector.TypeConverter()
-	executionContext := lIface.connector.NewExecutionContext()
-	operationRestMetaData := limitsUpdateRestMetadata()
-	executionContext.SetConnectionMetadata(vapiCore_.RESTMetadataKey, operationRestMetaData)
-	executionContext.SetConnectionMetadata(vapiCore_.ResponseTypeKey, vapiCore_.NewResponseType(true, false))
-
-	sv := vapiBindings_.NewStructValueBuilder(limitsUpdateInputType(), typeConverter)
-	sv.AddStructField("LimitId", limitIdParam)
-	sv.AddStructField("Limit", limitParam)
-	inputDataValue, inputError := sv.GetStructValue()
-	if inputError != nil {
-		var emptyOutput nsx_policyModel.Limit
-		return emptyOutput, vapiBindings_.VAPIerrorsToError(inputError)
-	}
-
-	methodResult := lIface.connector.GetApiProvider().Invoke("com.vmware.nsx_policy.global_infra.limits", "update", inputDataValue, executionContext)
-	var emptyOutput nsx_policyModel.Limit
-	if methodResult.IsSuccess() {
-		output, errorInOutput := typeConverter.ConvertToGolang(methodResult.Output(), LimitsUpdateOutputType())
-		if errorInOutput != nil {
-			return emptyOutput, vapiBindings_.VAPIerrorsToError(errorInOutput)
-		}
-		return output.(nsx_policyModel.Limit), nil
 	} else {
 		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), lIface.GetErrorBindingType(methodResult.Error().Name()))
 		if errorInError != nil {

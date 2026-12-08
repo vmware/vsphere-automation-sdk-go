@@ -21,7 +21,7 @@ const _ = vapiCore_.SupportedByRuntimeVersion2
 
 type BypassProfilesClient interface {
 
-	// Read the complete bypass configuration of this Local Manager and its revision.
+	// Read the complete bypass configuration of this Local Manager and its revision. The example response is the initial default profile that the system creates at first startup. If entries were removed or changed by mistake, copy the entries of this example into a PUT or PATCH request to restore the defaults.
 	//
 	// @param profileIdParam Bypass profile ID. Only the default profile (default) exists. (required)
 	// @return com.vmware.nsx_policy.model.EsxProtectionBypassProfile
@@ -34,7 +34,7 @@ type BypassProfilesClient interface {
 	// @throws NotFound  Not Found
 	Get(profileIdParam string) (nsx_policyModel.EsxProtectionBypassProfile, error)
 
-	// List the bypass profiles of this Local Manager. Only the default profile exists, so the result always holds one profile.
+	// List the bypass profiles of this Local Manager. Only the default profile exists, so the result always holds one profile. The example response is the initial default profile.
 	// @return com.vmware.nsx_policy.model.EsxProtectionBypassProfileListResult
 	//
 	// @throws InvalidRequest  Bad Request, Precondition Failed
@@ -45,7 +45,7 @@ type BypassProfilesClient interface {
 	// @throws NotFound  Not Found
 	List() (nsx_policyModel.EsxProtectionBypassProfileListResult, error)
 
-	// A supplied entries array replaces the complete list and an empty array clears it. As for the other Policy PATCH APIs, an omitted entries field keeps the stored list only when partial patch is requested; otherwise it clears the list. Submit related entry edits together to commit one complete configuration snapshot. The example adds custom-dns to a profile containing custom-service by supplying both entries. To preserve other entries, include them in the same array. Success returns HTTP 200 with no response body.
+	// A supplied entries array replaces the complete list and an empty array removes all entries, including the default ones. As for the other Policy PATCH APIs, an omitted entries field keeps the stored list only when partial patch is requested; otherwise it removes all entries. The initial default entries are shown in the example response of the GET API; send them again to restore the defaults. Submit related entry edits together to commit one complete configuration snapshot. The example adds custom-dns to a profile containing custom-service by supplying both entries. To preserve other entries, include them in the same array. Success returns HTTP 200 with no response body.
 	//
 	// @param profileIdParam Bypass profile ID. Only the default profile (default) exists. (required)
 	// @param esxProtectionBypassProfileParam (required)
@@ -58,7 +58,7 @@ type BypassProfilesClient interface {
 	// @throws NotFound  Not Found
 	Patch(profileIdParam string, esxProtectionBypassProfileParam nsx_policyModel.EsxProtectionBypassProfile) error
 
-	// Replace the complete entries list atomically. Include the current profile _revision. Entries omitted from the supplied array are removed; an empty array, or no entries field, clears the list. The profile must already exist. Additional profiles cannot be created and the profile cannot be deleted. The example adds custom-dns to a profile containing custom-service by supplying both entries and the revision from GET. To preserve other entries, include them in the same array.
+	// Replace the complete entries list atomically. Include the current profile _revision. Entries omitted from the supplied array are removed; an empty array, or no entries field, removes all entries, including the default ones. The initial default entries are shown in the example response of the GET API; send them again to restore the defaults. The profile must already exist. Additional profiles cannot be created and the profile cannot be deleted. The example adds custom-dns to a profile containing custom-service by supplying both entries and the revision from GET. To preserve other entries, include them in the same array.
 	//
 	// @param profileIdParam Bypass profile ID. Only the default profile (default) exists. (required)
 	// @param esxProtectionBypassProfileParam (required)

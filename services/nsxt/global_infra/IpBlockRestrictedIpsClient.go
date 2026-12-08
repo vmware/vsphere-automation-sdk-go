@@ -21,18 +21,6 @@ const _ = vapiCore_.SupportedByRuntimeVersion2
 
 type IpBlockRestrictedIpsClient interface {
 
-	// Delete the IP Block restricted IPs resource with the given id.
-	//
-	// @param restrictedIpsIdParam (required)
-	//
-	// @throws InvalidRequest  Bad Request, Precondition Failed
-	// @throws TimedOut  Gateway Timeout
-	// @throws Unauthorized  Forbidden
-	// @throws ServiceUnavailable  Service Unavailable
-	// @throws InternalServerError  Internal Server Error
-	// @throws NotFound  Not Found
-	Delete(restrictedIpsIdParam string) error
-
 	// Read a specific IP Block restricted IPs resource.
 	//
 	// @param restrictedIpsIdParam (required)
@@ -64,33 +52,6 @@ type IpBlockRestrictedIpsClient interface {
 	// @throws InternalServerError  Internal Server Error
 	// @throws NotFound  Not Found
 	List(cursorParam *string, includeConflictsParam *bool, includeMarkForDeleteObjectsParam *bool, includedFieldsParam *string, pageSizeParam *int64, sortAscendingParam *bool, sortByParam *string) (nsx_policyModel.IpBlockRestrictedIpsListResult, error)
-
-	// Create a new IP Block restricted IPs resource with specified ID if not already present. If the resource of given ID already exists, it is updated.
-	//
-	// @param restrictedIpsIdParam (required)
-	// @param ipBlockRestrictedIpsParam (required)
-	//
-	// @throws InvalidRequest  Bad Request, Precondition Failed
-	// @throws TimedOut  Gateway Timeout
-	// @throws Unauthorized  Forbidden
-	// @throws ServiceUnavailable  Service Unavailable
-	// @throws InternalServerError  Internal Server Error
-	// @throws NotFound  Not Found
-	Patch(restrictedIpsIdParam string, ipBlockRestrictedIpsParam nsx_policyModel.IpBlockRestrictedIps) error
-
-	// Create or replace IP Block restricted IPs resource with given ID.
-	//
-	// @param restrictedIpsIdParam (required)
-	// @param ipBlockRestrictedIpsParam (required)
-	// @return com.vmware.nsx_policy.model.IpBlockRestrictedIps
-	//
-	// @throws InvalidRequest  Bad Request, Precondition Failed
-	// @throws TimedOut  Gateway Timeout
-	// @throws Unauthorized  Forbidden
-	// @throws ServiceUnavailable  Service Unavailable
-	// @throws InternalServerError  Internal Server Error
-	// @throws NotFound  Not Found
-	Update(restrictedIpsIdParam string, ipBlockRestrictedIpsParam nsx_policyModel.IpBlockRestrictedIps) (nsx_policyModel.IpBlockRestrictedIps, error)
 }
 
 type ipBlockRestrictedIpsClient struct {
@@ -102,11 +63,8 @@ type ipBlockRestrictedIpsClient struct {
 func NewIpBlockRestrictedIpsClient(connector vapiProtocolClient_.Connector) *ipBlockRestrictedIpsClient {
 	interfaceIdentifier := vapiCore_.NewInterfaceIdentifier("com.vmware.nsx_policy.global_infra.ip_block_restricted_ips")
 	methodIdentifiers := map[string]vapiCore_.MethodIdentifier{
-		"delete": vapiCore_.NewMethodIdentifier(interfaceIdentifier, "delete"),
-		"get":    vapiCore_.NewMethodIdentifier(interfaceIdentifier, "get"),
-		"list":   vapiCore_.NewMethodIdentifier(interfaceIdentifier, "list"),
-		"patch":  vapiCore_.NewMethodIdentifier(interfaceIdentifier, "patch"),
-		"update": vapiCore_.NewMethodIdentifier(interfaceIdentifier, "update"),
+		"get":  vapiCore_.NewMethodIdentifier(interfaceIdentifier, "get"),
+		"list": vapiCore_.NewMethodIdentifier(interfaceIdentifier, "list"),
 	}
 	interfaceDefinition := vapiCore_.NewInterfaceDefinition(interfaceIdentifier, methodIdentifiers)
 	errorsBindingMap := make(map[string]vapiBindings_.BindingType)
@@ -120,32 +78,6 @@ func (iIface *ipBlockRestrictedIpsClient) GetErrorBindingType(errorName string) 
 		return entry
 	}
 	return vapiStdErrors_.ERROR_BINDINGS_MAP[errorName]
-}
-
-func (iIface *ipBlockRestrictedIpsClient) Delete(restrictedIpsIdParam string) error {
-	typeConverter := iIface.connector.TypeConverter()
-	executionContext := iIface.connector.NewExecutionContext()
-	operationRestMetaData := ipBlockRestrictedIpsDeleteRestMetadata()
-	executionContext.SetConnectionMetadata(vapiCore_.RESTMetadataKey, operationRestMetaData)
-	executionContext.SetConnectionMetadata(vapiCore_.ResponseTypeKey, vapiCore_.NewResponseType(true, false))
-
-	sv := vapiBindings_.NewStructValueBuilder(ipBlockRestrictedIpsDeleteInputType(), typeConverter)
-	sv.AddStructField("RestrictedIpsId", restrictedIpsIdParam)
-	inputDataValue, inputError := sv.GetStructValue()
-	if inputError != nil {
-		return vapiBindings_.VAPIerrorsToError(inputError)
-	}
-
-	methodResult := iIface.connector.GetApiProvider().Invoke("com.vmware.nsx_policy.global_infra.ip_block_restricted_ips", "delete", inputDataValue, executionContext)
-	if methodResult.IsSuccess() {
-		return nil
-	} else {
-		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), iIface.GetErrorBindingType(methodResult.Error().Name()))
-		if errorInError != nil {
-			return vapiBindings_.VAPIerrorsToError(errorInError)
-		}
-		return methodError.(error)
-	}
 }
 
 func (iIface *ipBlockRestrictedIpsClient) Get(restrictedIpsIdParam string) (nsx_policyModel.IpBlockRestrictedIps, error) {
@@ -209,66 +141,6 @@ func (iIface *ipBlockRestrictedIpsClient) List(cursorParam *string, includeConfl
 			return emptyOutput, vapiBindings_.VAPIerrorsToError(errorInOutput)
 		}
 		return output.(nsx_policyModel.IpBlockRestrictedIpsListResult), nil
-	} else {
-		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), iIface.GetErrorBindingType(methodResult.Error().Name()))
-		if errorInError != nil {
-			return emptyOutput, vapiBindings_.VAPIerrorsToError(errorInError)
-		}
-		return emptyOutput, methodError.(error)
-	}
-}
-
-func (iIface *ipBlockRestrictedIpsClient) Patch(restrictedIpsIdParam string, ipBlockRestrictedIpsParam nsx_policyModel.IpBlockRestrictedIps) error {
-	typeConverter := iIface.connector.TypeConverter()
-	executionContext := iIface.connector.NewExecutionContext()
-	operationRestMetaData := ipBlockRestrictedIpsPatchRestMetadata()
-	executionContext.SetConnectionMetadata(vapiCore_.RESTMetadataKey, operationRestMetaData)
-	executionContext.SetConnectionMetadata(vapiCore_.ResponseTypeKey, vapiCore_.NewResponseType(true, false))
-
-	sv := vapiBindings_.NewStructValueBuilder(ipBlockRestrictedIpsPatchInputType(), typeConverter)
-	sv.AddStructField("RestrictedIpsId", restrictedIpsIdParam)
-	sv.AddStructField("IpBlockRestrictedIps", ipBlockRestrictedIpsParam)
-	inputDataValue, inputError := sv.GetStructValue()
-	if inputError != nil {
-		return vapiBindings_.VAPIerrorsToError(inputError)
-	}
-
-	methodResult := iIface.connector.GetApiProvider().Invoke("com.vmware.nsx_policy.global_infra.ip_block_restricted_ips", "patch", inputDataValue, executionContext)
-	if methodResult.IsSuccess() {
-		return nil
-	} else {
-		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), iIface.GetErrorBindingType(methodResult.Error().Name()))
-		if errorInError != nil {
-			return vapiBindings_.VAPIerrorsToError(errorInError)
-		}
-		return methodError.(error)
-	}
-}
-
-func (iIface *ipBlockRestrictedIpsClient) Update(restrictedIpsIdParam string, ipBlockRestrictedIpsParam nsx_policyModel.IpBlockRestrictedIps) (nsx_policyModel.IpBlockRestrictedIps, error) {
-	typeConverter := iIface.connector.TypeConverter()
-	executionContext := iIface.connector.NewExecutionContext()
-	operationRestMetaData := ipBlockRestrictedIpsUpdateRestMetadata()
-	executionContext.SetConnectionMetadata(vapiCore_.RESTMetadataKey, operationRestMetaData)
-	executionContext.SetConnectionMetadata(vapiCore_.ResponseTypeKey, vapiCore_.NewResponseType(true, false))
-
-	sv := vapiBindings_.NewStructValueBuilder(ipBlockRestrictedIpsUpdateInputType(), typeConverter)
-	sv.AddStructField("RestrictedIpsId", restrictedIpsIdParam)
-	sv.AddStructField("IpBlockRestrictedIps", ipBlockRestrictedIpsParam)
-	inputDataValue, inputError := sv.GetStructValue()
-	if inputError != nil {
-		var emptyOutput nsx_policyModel.IpBlockRestrictedIps
-		return emptyOutput, vapiBindings_.VAPIerrorsToError(inputError)
-	}
-
-	methodResult := iIface.connector.GetApiProvider().Invoke("com.vmware.nsx_policy.global_infra.ip_block_restricted_ips", "update", inputDataValue, executionContext)
-	var emptyOutput nsx_policyModel.IpBlockRestrictedIps
-	if methodResult.IsSuccess() {
-		output, errorInOutput := typeConverter.ConvertToGolang(methodResult.Output(), IpBlockRestrictedIpsUpdateOutputType())
-		if errorInOutput != nil {
-			return emptyOutput, vapiBindings_.VAPIerrorsToError(errorInOutput)
-		}
-		return output.(nsx_policyModel.IpBlockRestrictedIps), nil
 	} else {
 		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), iIface.GetErrorBindingType(methodResult.Error().Name()))
 		if errorInError != nil {

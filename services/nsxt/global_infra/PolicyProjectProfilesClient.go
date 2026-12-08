@@ -21,18 +21,6 @@ const _ = vapiCore_.SupportedByRuntimeVersion2
 
 type PolicyProjectProfilesClient interface {
 
-	// Deletes a policy project profile definition with id policy-project-profile-id.
-	//
-	// @param policyProjectProfileIdParam (required)
-	//
-	// @throws InvalidRequest  Bad Request, Precondition Failed
-	// @throws TimedOut  Gateway Timeout
-	// @throws Unauthorized  Forbidden
-	// @throws ServiceUnavailable  Service Unavailable
-	// @throws InternalServerError  Internal Server Error
-	// @throws NotFound  Not Found
-	Delete(policyProjectProfileIdParam string) error
-
 	// Returns details of a policy project profile definition for a valid policy-project-profile-id. A policy project profile holds configurations that can be referred to by projects.
 	//
 	// @param policyProjectProfileIdParam (required)
@@ -64,33 +52,6 @@ type PolicyProjectProfilesClient interface {
 	// @throws InternalServerError  Internal Server Error
 	// @throws NotFound  Not Found
 	List(cursorParam *string, includeConflictsParam *bool, includeMarkForDeleteObjectsParam *bool, includedFieldsParam *string, pageSizeParam *int64, sortAscendingParam *bool, sortByParam *string) (nsx_policyModel.PolicyProjectProfileListResult, error)
-
-	// API to create or patch a policy project profile definition. If the object with the ID already exists, it will be updated.
-	//
-	// @param policyProjectProfileIdParam (required)
-	// @param policyProjectProfileParam (required)
-	//
-	// @throws InvalidRequest  Bad Request, Precondition Failed
-	// @throws TimedOut  Gateway Timeout
-	// @throws Unauthorized  Forbidden
-	// @throws ServiceUnavailable  Service Unavailable
-	// @throws InternalServerError  Internal Server Error
-	// @throws NotFound  Not Found
-	Patch(policyProjectProfileIdParam string, policyProjectProfileParam nsx_policyModel.PolicyProjectProfile) error
-
-	// API to create or update a policy project profile definition. If the policy project profile with the policy-project-profile-id already exists, it will be updated. If the policy-project-profile-id doesn't exist then it creates a new policy project profile object.
-	//
-	// @param policyProjectProfileIdParam (required)
-	// @param policyProjectProfileParam (required)
-	// @return com.vmware.nsx_policy.model.PolicyProjectProfile
-	//
-	// @throws InvalidRequest  Bad Request, Precondition Failed
-	// @throws TimedOut  Gateway Timeout
-	// @throws Unauthorized  Forbidden
-	// @throws ServiceUnavailable  Service Unavailable
-	// @throws InternalServerError  Internal Server Error
-	// @throws NotFound  Not Found
-	Update(policyProjectProfileIdParam string, policyProjectProfileParam nsx_policyModel.PolicyProjectProfile) (nsx_policyModel.PolicyProjectProfile, error)
 }
 
 type policyProjectProfilesClient struct {
@@ -102,11 +63,8 @@ type policyProjectProfilesClient struct {
 func NewPolicyProjectProfilesClient(connector vapiProtocolClient_.Connector) *policyProjectProfilesClient {
 	interfaceIdentifier := vapiCore_.NewInterfaceIdentifier("com.vmware.nsx_policy.global_infra.policy_project_profiles")
 	methodIdentifiers := map[string]vapiCore_.MethodIdentifier{
-		"delete": vapiCore_.NewMethodIdentifier(interfaceIdentifier, "delete"),
-		"get":    vapiCore_.NewMethodIdentifier(interfaceIdentifier, "get"),
-		"list":   vapiCore_.NewMethodIdentifier(interfaceIdentifier, "list"),
-		"patch":  vapiCore_.NewMethodIdentifier(interfaceIdentifier, "patch"),
-		"update": vapiCore_.NewMethodIdentifier(interfaceIdentifier, "update"),
+		"get":  vapiCore_.NewMethodIdentifier(interfaceIdentifier, "get"),
+		"list": vapiCore_.NewMethodIdentifier(interfaceIdentifier, "list"),
 	}
 	interfaceDefinition := vapiCore_.NewInterfaceDefinition(interfaceIdentifier, methodIdentifiers)
 	errorsBindingMap := make(map[string]vapiBindings_.BindingType)
@@ -120,32 +78,6 @@ func (pIface *policyProjectProfilesClient) GetErrorBindingType(errorName string)
 		return entry
 	}
 	return vapiStdErrors_.ERROR_BINDINGS_MAP[errorName]
-}
-
-func (pIface *policyProjectProfilesClient) Delete(policyProjectProfileIdParam string) error {
-	typeConverter := pIface.connector.TypeConverter()
-	executionContext := pIface.connector.NewExecutionContext()
-	operationRestMetaData := policyProjectProfilesDeleteRestMetadata()
-	executionContext.SetConnectionMetadata(vapiCore_.RESTMetadataKey, operationRestMetaData)
-	executionContext.SetConnectionMetadata(vapiCore_.ResponseTypeKey, vapiCore_.NewResponseType(true, false))
-
-	sv := vapiBindings_.NewStructValueBuilder(policyProjectProfilesDeleteInputType(), typeConverter)
-	sv.AddStructField("PolicyProjectProfileId", policyProjectProfileIdParam)
-	inputDataValue, inputError := sv.GetStructValue()
-	if inputError != nil {
-		return vapiBindings_.VAPIerrorsToError(inputError)
-	}
-
-	methodResult := pIface.connector.GetApiProvider().Invoke("com.vmware.nsx_policy.global_infra.policy_project_profiles", "delete", inputDataValue, executionContext)
-	if methodResult.IsSuccess() {
-		return nil
-	} else {
-		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), pIface.GetErrorBindingType(methodResult.Error().Name()))
-		if errorInError != nil {
-			return vapiBindings_.VAPIerrorsToError(errorInError)
-		}
-		return methodError.(error)
-	}
 }
 
 func (pIface *policyProjectProfilesClient) Get(policyProjectProfileIdParam string) (nsx_policyModel.PolicyProjectProfile, error) {
@@ -209,66 +141,6 @@ func (pIface *policyProjectProfilesClient) List(cursorParam *string, includeConf
 			return emptyOutput, vapiBindings_.VAPIerrorsToError(errorInOutput)
 		}
 		return output.(nsx_policyModel.PolicyProjectProfileListResult), nil
-	} else {
-		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), pIface.GetErrorBindingType(methodResult.Error().Name()))
-		if errorInError != nil {
-			return emptyOutput, vapiBindings_.VAPIerrorsToError(errorInError)
-		}
-		return emptyOutput, methodError.(error)
-	}
-}
-
-func (pIface *policyProjectProfilesClient) Patch(policyProjectProfileIdParam string, policyProjectProfileParam nsx_policyModel.PolicyProjectProfile) error {
-	typeConverter := pIface.connector.TypeConverter()
-	executionContext := pIface.connector.NewExecutionContext()
-	operationRestMetaData := policyProjectProfilesPatchRestMetadata()
-	executionContext.SetConnectionMetadata(vapiCore_.RESTMetadataKey, operationRestMetaData)
-	executionContext.SetConnectionMetadata(vapiCore_.ResponseTypeKey, vapiCore_.NewResponseType(true, false))
-
-	sv := vapiBindings_.NewStructValueBuilder(policyProjectProfilesPatchInputType(), typeConverter)
-	sv.AddStructField("PolicyProjectProfileId", policyProjectProfileIdParam)
-	sv.AddStructField("PolicyProjectProfile", policyProjectProfileParam)
-	inputDataValue, inputError := sv.GetStructValue()
-	if inputError != nil {
-		return vapiBindings_.VAPIerrorsToError(inputError)
-	}
-
-	methodResult := pIface.connector.GetApiProvider().Invoke("com.vmware.nsx_policy.global_infra.policy_project_profiles", "patch", inputDataValue, executionContext)
-	if methodResult.IsSuccess() {
-		return nil
-	} else {
-		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), pIface.GetErrorBindingType(methodResult.Error().Name()))
-		if errorInError != nil {
-			return vapiBindings_.VAPIerrorsToError(errorInError)
-		}
-		return methodError.(error)
-	}
-}
-
-func (pIface *policyProjectProfilesClient) Update(policyProjectProfileIdParam string, policyProjectProfileParam nsx_policyModel.PolicyProjectProfile) (nsx_policyModel.PolicyProjectProfile, error) {
-	typeConverter := pIface.connector.TypeConverter()
-	executionContext := pIface.connector.NewExecutionContext()
-	operationRestMetaData := policyProjectProfilesUpdateRestMetadata()
-	executionContext.SetConnectionMetadata(vapiCore_.RESTMetadataKey, operationRestMetaData)
-	executionContext.SetConnectionMetadata(vapiCore_.ResponseTypeKey, vapiCore_.NewResponseType(true, false))
-
-	sv := vapiBindings_.NewStructValueBuilder(policyProjectProfilesUpdateInputType(), typeConverter)
-	sv.AddStructField("PolicyProjectProfileId", policyProjectProfileIdParam)
-	sv.AddStructField("PolicyProjectProfile", policyProjectProfileParam)
-	inputDataValue, inputError := sv.GetStructValue()
-	if inputError != nil {
-		var emptyOutput nsx_policyModel.PolicyProjectProfile
-		return emptyOutput, vapiBindings_.VAPIerrorsToError(inputError)
-	}
-
-	methodResult := pIface.connector.GetApiProvider().Invoke("com.vmware.nsx_policy.global_infra.policy_project_profiles", "update", inputDataValue, executionContext)
-	var emptyOutput nsx_policyModel.PolicyProjectProfile
-	if methodResult.IsSuccess() {
-		output, errorInOutput := typeConverter.ConvertToGolang(methodResult.Output(), PolicyProjectProfilesUpdateOutputType())
-		if errorInOutput != nil {
-			return emptyOutput, vapiBindings_.VAPIerrorsToError(errorInOutput)
-		}
-		return output.(nsx_policyModel.PolicyProjectProfile), nil
 	} else {
 		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), pIface.GetErrorBindingType(methodResult.Error().Name()))
 		if errorInError != nil {
