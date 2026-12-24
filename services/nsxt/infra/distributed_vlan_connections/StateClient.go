@@ -26,14 +26,14 @@ type StateClient interface {
 	// @param distributedVlanConnectionIdParam (required)
 	// @param cursorParam Opaque cursor to be used for getting next page of records (supplied by current result page) (optional)
 	// @param hostTransportNodePathParam Policy path of a specific host transport node. If specified, only the state for this host transport node will be returned. (optional)
-	// @param includeNodeDetailsParam Flag indicating whether to query live uplink and gateway validation details from the host transport node. If set to true, node_detail_status will be populated. (optional, default to false)
+	// @param includeNodeDetailsParam Flag indicating whether to query live uplink and gateway validation details from the host transport node. If set to true, host_transport_node_path is required, node_detail_status will be populated, and network_span_path and zone_external_id cannot be specified. (optional, default to false)
 	// @param includedFieldsParam Note - this parameter currently only works when used with the search APIs /policy/api/v1/search/query and /policy/api/v1/search/dsl. It is ignored for other list APIs. (optional)
-	// @param networkSpanPathParam Filter nodes by the policy path of a cluster-based network span. Cannot be combined with zone_external_id. (optional)
+	// @param networkSpanPathParam Filter nodes by the policy path of a cluster-based network span. Cannot be combined with zone_external_id or include_node_details=true. (optional)
 	// @param pageSizeParam Maximum number of results to return in this page (server may return fewer) (optional, default to 1000)
 	// @param sortAscendingParam If true, results are sorted in ascending order (optional)
 	// @param sortByParam Field by which records are sorted (optional)
 	// @param statusParam The status of the validation on a transport node. VALIDATION_UNKNOWN - Validation has not been performed yet, or status is unknown. VALIDATION_IN_PROGRESS - The validation is running on this transport node. VALIDATION_SUCCESS - The validation is successful on this transport node. All gateway addresses of the Distributed VLAN Connection on this transport node are validated successfully. VALIDATION_TIMED_OUT - The validation timed out on this transport node. VALIDATION_FAILED - There is a validation failure on this transport node. Any validation failure on any gateway address of the Distributed VLAN Connection on this transport node is considered a validation failure. VALIDATION_REALIZATION_FAILURE_HOST_SWITCH_NOT_FOUND - Validation realization failed on this transport node because the host switch of the default overlay transport zone was not found. VALIDATION_REALIZATION_FAILURE_NO_CONNECTED_UPLINK - Validation realization failed on this transport node because there are no connected uplinks on the host switch. VALIDATION_REALIZATION_FAILURE_INTERNAL_ERROR - Validation realization failed on this transport node because of an internal error. (optional)
-	// @param zoneExternalIdParam Filter nodes by the external ID of an availability zone. Cannot be combined with network_span_path. (optional)
+	// @param zoneExternalIdParam Filter nodes by the external ID of an availability zone. Cannot be combined with network_span_path or include_node_details=true. (optional)
 	// @return com.vmware.nsx_policy.model.DistributedVlanConnectionState
 	//
 	// @throws InvalidRequest  Bad Request, Precondition Failed

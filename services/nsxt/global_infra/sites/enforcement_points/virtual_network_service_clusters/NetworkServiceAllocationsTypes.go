@@ -4,12 +4,12 @@
 
 // Auto generated code. DO NOT EDIT.
 
-// Data type definitions file for service: AllocatedServices.
+// Data type definitions file for service: NetworkServiceAllocations.
 // Includes binding types of a structures and enumerations defined in the service.
 // Shared by client-side stubs and server-side skeletons to ensure type
 // compatibility.
 
-package nodes
+package virtual_network_service_clusters
 
 import (
 	vapiBindings_ "github.com/vmware/vsphere-automation-sdk-go/runtime/bindings"
@@ -19,22 +19,21 @@ import (
 	"reflect"
 )
 
-// Possible value for ``networkServiceClusterType`` of method AllocatedServices#list.
-const AllocatedServices_LIST_NETWORK_SERVICE_CLUSTER_TYPE_EDGE = "EDGE"
+// Possible value for ``networkServiceClusterType`` of method NetworkServiceAllocations#list.
+const NetworkServiceAllocations_LIST_NETWORK_SERVICE_CLUSTER_TYPE_EDGE = "EDGE"
 
-// Possible value for ``networkServiceClusterType`` of method AllocatedServices#list.
-const AllocatedServices_LIST_NETWORK_SERVICE_CLUSTER_TYPE_VIRTUAL_NETWORK_APPLIANCE = "VIRTUAL_NETWORK_APPLIANCE"
+// Possible value for ``networkServiceClusterType`` of method NetworkServiceAllocations#list.
+const NetworkServiceAllocations_LIST_NETWORK_SERVICE_CLUSTER_TYPE_VIRTUAL_NETWORK_APPLIANCE = "VIRTUAL_NETWORK_APPLIANCE"
 
-// Possible value for ``networkServiceClusterType`` of method AllocatedServices#list.
-const AllocatedServices_LIST_NETWORK_SERVICE_CLUSTER_TYPE_VIRTUAL_NETWORK_SERVICE = "VIRTUAL_NETWORK_SERVICE"
+// Possible value for ``networkServiceClusterType`` of method NetworkServiceAllocations#list.
+const NetworkServiceAllocations_LIST_NETWORK_SERVICE_CLUSTER_TYPE_VIRTUAL_NETWORK_SERVICE = "VIRTUAL_NETWORK_SERVICE"
 
-func allocatedServicesListInputType() vapiBindings_.StructType {
+func networkServiceAllocationsListInputType() vapiBindings_.StructType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
 	fields["site_id"] = vapiBindings_.NewStringType()
 	fields["enforcementpoint_id"] = vapiBindings_.NewStringType()
 	fields["virtual_network_service_cluster_id"] = vapiBindings_.NewStringType()
-	fields["virtual_network_service_node_id"] = vapiBindings_.NewStringType()
 	fields["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fields["include_conflicts"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
 	fields["include_mark_for_delete_objects"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
@@ -49,7 +48,6 @@ func allocatedServicesListInputType() vapiBindings_.StructType {
 	fieldNameMap["site_id"] = "SiteId"
 	fieldNameMap["enforcementpoint_id"] = "EnforcementpointId"
 	fieldNameMap["virtual_network_service_cluster_id"] = "VirtualNetworkServiceClusterId"
-	fieldNameMap["virtual_network_service_node_id"] = "VirtualNetworkServiceNodeId"
 	fieldNameMap["cursor"] = "Cursor"
 	fieldNameMap["include_conflicts"] = "IncludeConflicts"
 	fieldNameMap["include_mark_for_delete_objects"] = "IncludeMarkForDeleteObjects"
@@ -65,11 +63,11 @@ func allocatedServicesListInputType() vapiBindings_.StructType {
 	return vapiBindings_.NewStructType("operation-input", fields, reflect.TypeOf(vapiData_.StructValue{}), fieldNameMap, validators)
 }
 
-func AllocatedServicesListOutputType() vapiBindings_.BindingType {
+func NetworkServiceAllocationsListOutputType() vapiBindings_.BindingType {
 	return vapiBindings_.NewReferenceType(nsx_policyModel.NetworkServiceAllocationListResultBindingType)
 }
 
-func allocatedServicesListRestMetadata() vapiProtocol_.OperationRestMetadata {
+func networkServiceAllocationsListRestMetadata() vapiProtocol_.OperationRestMetadata {
 	fields := map[string]vapiBindings_.BindingType{}
 	fieldNameMap := map[string]string{}
 	paramsTypeMap := map[string]vapiBindings_.BindingType{}
@@ -81,7 +79,6 @@ func allocatedServicesListRestMetadata() vapiProtocol_.OperationRestMetadata {
 	fields["site_id"] = vapiBindings_.NewStringType()
 	fields["enforcementpoint_id"] = vapiBindings_.NewStringType()
 	fields["virtual_network_service_cluster_id"] = vapiBindings_.NewStringType()
-	fields["virtual_network_service_node_id"] = vapiBindings_.NewStringType()
 	fields["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fields["include_conflicts"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
 	fields["include_mark_for_delete_objects"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
@@ -96,7 +93,6 @@ func allocatedServicesListRestMetadata() vapiProtocol_.OperationRestMetadata {
 	fieldNameMap["site_id"] = "SiteId"
 	fieldNameMap["enforcementpoint_id"] = "EnforcementpointId"
 	fieldNameMap["virtual_network_service_cluster_id"] = "VirtualNetworkServiceClusterId"
-	fieldNameMap["virtual_network_service_node_id"] = "VirtualNetworkServiceNodeId"
 	fieldNameMap["cursor"] = "Cursor"
 	fieldNameMap["include_conflicts"] = "IncludeConflicts"
 	fieldNameMap["include_mark_for_delete_objects"] = "IncludeMarkForDeleteObjects"
@@ -109,7 +105,6 @@ func allocatedServicesListRestMetadata() vapiProtocol_.OperationRestMetadata {
 	fieldNameMap["transit_gateway_path"] = "TransitGatewayPath"
 	fieldNameMap["vpc_path"] = "VpcPath"
 	paramsTypeMap["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	paramsTypeMap["virtual_network_service_node_id"] = vapiBindings_.NewStringType()
 	paramsTypeMap["virtual_network_service_cluster_id"] = vapiBindings_.NewStringType()
 	paramsTypeMap["sort_by"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	paramsTypeMap["network_service_cluster_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
@@ -126,10 +121,8 @@ func allocatedServicesListRestMetadata() vapiProtocol_.OperationRestMetadata {
 	paramsTypeMap["siteId"] = vapiBindings_.NewStringType()
 	paramsTypeMap["enforcementpointId"] = vapiBindings_.NewStringType()
 	paramsTypeMap["virtualNetworkServiceClusterId"] = vapiBindings_.NewStringType()
-	paramsTypeMap["virtualNetworkServiceNodeId"] = vapiBindings_.NewStringType()
 	pathParams["enforcementpoint_id"] = "enforcementpointId"
 	pathParams["virtual_network_service_cluster_id"] = "virtualNetworkServiceClusterId"
-	pathParams["virtual_network_service_node_id"] = "virtualNetworkServiceNodeId"
 	pathParams["site_id"] = "siteId"
 	queryParams["cursor"] = "cursor"
 	queryParams["network_service_cluster_path"] = "network_service_cluster_path"
@@ -156,7 +149,7 @@ func allocatedServicesListRestMetadata() vapiProtocol_.OperationRestMetadata {
 		"",
 		"",
 		"GET",
-		"/policy/api/v1/global-infra/sites/{siteId}/enforcement-points/{enforcementpointId}/virtual-network-service-clusters/{virtualNetworkServiceClusterId}/state/nodes/{virtualNetworkServiceNodeId}/allocated-services",
+		"/policy/api/v1/global-infra/sites/{siteId}/enforcement-points/{enforcementpointId}/virtual-network-service-clusters/{virtualNetworkServiceClusterId}/network-service-allocations",
 		"",
 		resultHeaders,
 		200,

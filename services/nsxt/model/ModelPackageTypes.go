@@ -206,6 +206,27 @@ func (s *ALBControllerCloudCreationRequest) GetDataValue__() (vapiData_.DataValu
 	return dataVal, nil
 }
 
+// Informs whether a cloud which blocks deletion of Avi Load Balancer Controller cluster exists.
+type ALBControllerCloudExistsResult struct {
+	// True if the Avi Load Balancer Controller cluster has a cloud that blocks its deletion, which is any of the following clouds. A vCenter cloud. An NSX-T cloud whose object name prefix does not start with 'vcf' (case-insensitive). An NSX-T cloud whose object name prefix starts with 'vcf' and that still has Service Engines attached, in any tenant. False if there is no such cloud. False is also returned while the Avi Load Balancer Controller nodes have not all finished clustering, because no cloud can exist before that.
+	CloudExists *bool
+}
+
+func (s *ALBControllerCloudExistsResult) GetType__() vapiBindings_.BindingType {
+	return ALBControllerCloudExistsResultBindingType()
+}
+
+func (s *ALBControllerCloudExistsResult) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for ALBControllerCloudExistsResult._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
 // Avi Load Balancer Controller cluster information about nodes in the cluster and cluster information.
 type ALBControllerClusterInfo struct {
 	// Avi Load Balancer Controller cluster name.
@@ -4274,6 +4295,8 @@ func (s *ArpHeader) GetDataValue__() (vapiData_.DataValue, []error) {
 type ArpSnoopingConfig struct {
 	// Number of arp snooped IP addresses Indicates the number of arp snooped IP addresses to be remembered per LogicalPort. Decreasing this value, will retain the latest bindings from the existing list of address bindings. Increasing this value will retain existing bindings and also learn any new address bindings discovered on the port until the new limit is reached. format: int32
 	ArpBindingLimit *int64
+	// Enables active probing of ARP bindings before arp_nd_binding_timeout expires. Responsive bindings are refreshed; unanswered bindings are removed. When disabled, bindings that are inactive after arp_nd_binding_timeout has elapsed are marked idle and then removed once arp_nd_binding_idle_timeout has elapsed. Requires arp_snooping_enabled.
+	ArpProbe *bool
 	// Indicates whether ARP snooping is enabled
 	ArpSnoopingEnabled *bool
 }
@@ -27963,7 +27986,7 @@ func (s *ClusterBasedSpan) GetDataValue__() (vapiData_.DataValue, []error) {
 	return dataVal, nil
 }
 
-// Contains the cluster identifier and its aggregated ESX protection compatibility status derived from all hosts in the cluster.
+// Contains the cluster identifier and its aggregated ESX protection compatibility status derived from the available VMkernel inventory and discovered cluster membership.
 type ClusterCompatibilityInfo struct {
 	// External ID of the vSphere cluster.
 	ClusterId *string
@@ -27972,14 +27995,27 @@ type ClusterCompatibilityInfo struct {
 	// * ClusterCompatibilityInfo#ClusterCompatibilityInfo_STATUS_COMPATIBLE
 	// * ClusterCompatibilityInfo#ClusterCompatibilityInfo_STATUS_PARTIALLY_COMPATIBLE
 	// * ClusterCompatibilityInfo#ClusterCompatibilityInfo_STATUS_INCOMPATIBLE
+	// * ClusterCompatibilityInfo#ClusterCompatibilityInfo_STATUS_UNAVAILABLE
 	//
 	//  Cluster protection status
 	Status *string
+	// Possible values are:
+	//
+	// * ClusterCompatibilityInfo#ClusterCompatibilityInfo_UNAVAILABLE_REASON_NO_DISCOVERED_HOSTS
+	// * ClusterCompatibilityInfo#ClusterCompatibilityInfo_UNAVAILABLE_REASON_NO_TRANSPORT_NODES
+	// * ClusterCompatibilityInfo#ClusterCompatibilityInfo_UNAVAILABLE_REASON_VMK_DATA_UNAVAILABLE
+	//
+	//  Explains why compatibility is unavailable when status is UNAVAILABLE.
+	UnavailableReason *string
 }
 
 const ClusterCompatibilityInfo_STATUS_COMPATIBLE = "COMPATIBLE"
 const ClusterCompatibilityInfo_STATUS_PARTIALLY_COMPATIBLE = "PARTIALLY_COMPATIBLE"
 const ClusterCompatibilityInfo_STATUS_INCOMPATIBLE = "INCOMPATIBLE"
+const ClusterCompatibilityInfo_STATUS_UNAVAILABLE = "UNAVAILABLE"
+const ClusterCompatibilityInfo_UNAVAILABLE_REASON_NO_DISCOVERED_HOSTS = "NO_DISCOVERED_HOSTS"
+const ClusterCompatibilityInfo_UNAVAILABLE_REASON_NO_TRANSPORT_NODES = "NO_TRANSPORT_NODES"
+const ClusterCompatibilityInfo_UNAVAILABLE_REASON_VMK_DATA_UNAVAILABLE = "VMK_DATA_UNAVAILABLE"
 
 func (s *ClusterCompatibilityInfo) GetType__() vapiBindings_.BindingType {
 	return ClusterCompatibilityInfoBindingType()
@@ -28098,6 +28134,8 @@ type ClusterControlPlane struct {
 	//
 	//  Indicates node type for ClusterControlPlane. ANTREA_NODE - Default node type. It indicates that the consumer is Antrea Controller. BM_NODE - It indicates that the consumer is Bare Metal Controller.
 	NodeType *string
+	// Path of an existing Project or VPC. Applies only to ANTREA_NODE. May be assigned at creation or once after creation when empty. Once assigned, it cannot be changed or cleared. The cluster control plane is automatically shared with its VPC when the scope is a VPC. When both scope_path and vhc_path are set, scope_path takes precedence for scope authorization and inventory scoping.
+	ScopePath *string
 	// This property should be afford in create process for VHC module requirement.
 	VhcPath *string
 }
@@ -28154,7 +28192,7 @@ func (s *ClusterControlPlaneListResult) GetDataValue__() (vapiData_.DataValue, [
 	return dataVal, nil
 }
 
-// ESX protection configuration per cluster level to enable/disable ESX protection for different features. Enabling ESX_PROTECTION_DFW creates a system-owned group of type HOST_VIRTUAL_NIC for the cluster at /infra/domains/default/groups/esx_protection_cluster_vmk_group_<cluster-external-id> and nests it in a system master group. The prefix esx_protection_cluster_vmk_group_ is reserved for these groups. If a group that is not system-owned already exists at that path, the enable request fails with error ESX_PROTECTION_DFW_VMK_ENABLEMENT_FAILED and nothing is changed; rename or delete that group and retry. Disabling removes the group from the master group and deletes it, unless a user-created policy, rule or group still references it. A kept group is reused on the next enable.
+// ESX protection configuration per cluster level to enable/disable ESX protection for different features. Enabling ESX_PROTECTION_DFW creates a system-owned group of type HOST_VIRTUAL_NIC for the cluster, named esx_protection_cluster_vmk_group_<cluster-external-id>, and nests it in a system master group. The group ID is a fixed UUID derived from the cluster external ID, so it does not collide with user-created group IDs. If a group that is not system-owned already exists at that path, the enable request fails with error ESX_PROTECTION_DFW_VMK_ENABLEMENT_FAILED and nothing is changed; rename or delete that group and retry. Disabling removes the group from the master group and deletes it, unless a user-created policy, rule or group still references it. A kept group is reused on the next enable.
 type ClusterEsxProtectionConfiguration struct {
 	// The server will populate this field when returing the resource. Ignored on PUT and POST.
 	Links []ResourceLink
@@ -31907,9 +31945,9 @@ type ConversionWorkflowState struct {
 	Status *string
 	// Plan or validation impacts populated by the backend.
 	ConversionImpacts []ConversionImpactEntry
-	// Progress of the workflow, from 0 to 100. The VALIDATION, PLAN and CONVERSION phases share one 0 to 100 scale, so a workflow whose VALIDATION phase has succeeded still reports a low percentage: the conversion as a whole is only beginning. ROLLBACK_CONVERSION is a scale of its own, restarting at 0 and reaching 100 when the rollback completes. A phase that fails keeps the percentage it had reached. format: int64
+	// Progress of the current phase, from 0 to 100. Each phase has its own scale: it is 0 when the phase starts and 100 when the phase succeeds, so it goes back to 0 when the workflow enters a different phase. In VALIDATION it follows the share of source objects validated. In PLAN it is 0 until the phase succeeds. In CONVERSION the steps own fixed ranges (validation 0 to 10, intent backup 10 to 20, intent apply 20 to 70, realization backup 70 to 80, realization 80 to 100) and intent apply follows the share of transformations applied. ROLLBACK_CONVERSION reports a fixed value per step. A step that fails keeps the percentage it had reached. format: int64
 	PercentageDone *int64
-	// Time at which the manager started processing the first request for this workflow. It is recorded once, when the workflow's state is first persisted, and is not updated by later phases. format: int64
+	// Time at which the current phase of the workflow started. The phases are VALIDATION, PLAN, CONVERSION and ROLLBACK_CONVERSION. The value is recorded when the workflow's state is first persisted and is reset each time the workflow enters a different phase. It is not changed by status updates within the same phase. format: int64
 	StartTime *int64
 	// Detailed failure messages populated by the backend.
 	ValidationFailures []ValidationFailureEntry
@@ -32018,7 +32056,7 @@ func (s *CoreCountByFeature) GetDataValue__() (vapiData_.DataValue, []error) {
 
 // Utilization summary and per-core samples for the logical cores in a CRX or datapath resource group. Unavailable sections are omitted. Cluster statistics include only the summary's average utilization.
 type CoreUsage struct {
-	// Logical-core utilization in the current sample, in percentage (0-100). Omitted for cluster statistics or when unavailable. Collection is deferred; current node responses omit this array, while the summary can still be returned.
+	// Logical-core utilization in the current sample, in percentage (0-100). Omitted for cluster statistics or when unavailable. The summary can be returned independently.
 	PerCoreUsage []PerCoreUsage
 	Summary      *CoreUtilizationSummary
 }
@@ -32288,9 +32326,9 @@ type CrxResourceUsage struct {
 	CoreUsage *CoreUsage
 	// Number of CRX cores format: int64
 	CpuCores *int64
-	// Total node CRX disk capacity, in MB. Collection is deferred; current node responses omit this field. Omitted from cluster statistics or when unavailable. format: int64
+	// Total node CRX disk capacity, in MB. Omitted from cluster statistics or when unavailable. format: int64
 	DiskTotal *int64
-	// Node CRX disk space in use, in MB. Collection is deferred; current node responses omit this field. Omitted from cluster statistics or when unavailable. format: int64
+	// Node CRX disk space in use, in MB. Omitted from cluster statistics or when unavailable. format: int64
 	DiskUsed *int64
 	// Node CRX file systems. Total and used sizes are in KB. Omitted for cluster statistics or when unavailable.
 	FileSystems []NodeFileSystemProperties
@@ -36588,14 +36626,18 @@ type DiscoveredResourceScope struct {
 	// Possible values are:
 	//
 	// * DiscoveredResourceScope#DiscoveredResourceScope_SCOPE_TYPE_CONTAINER_CLUSTER
+	// * DiscoveredResourceScope#DiscoveredResourceScope_SCOPE_TYPE_VHC
 	// * DiscoveredResourceScope#DiscoveredResourceScope_SCOPE_TYPE_VPC
+	// * DiscoveredResourceScope#DiscoveredResourceScope_SCOPE_TYPE_PROJECT
 	//
 	//  Type of the scope for the discovered resource.
 	ScopeType *string
 }
 
 const DiscoveredResourceScope_SCOPE_TYPE_CONTAINER_CLUSTER = "CONTAINER_CLUSTER"
+const DiscoveredResourceScope_SCOPE_TYPE_VHC = "VHC"
 const DiscoveredResourceScope_SCOPE_TYPE_VPC = "VPC"
+const DiscoveredResourceScope_SCOPE_TYPE_PROJECT = "PROJECT"
 
 func (s *DiscoveredResourceScope) GetType__() vapiBindings_.BindingType {
 	return DiscoveredResourceScopeBindingType()
@@ -38512,6 +38554,8 @@ type DistributedVxlanConnection struct {
 	Overridden *bool
 	// Policy path of the PolicySpan associated with this resource. The PolicySpan defines which regions or sites the resource should be distributed to.
 	PolicySpanPath *string
+	// Policy paths of external IP address blocks whose prefixes, consumed by the Transit Gateway attached to this connection and its VPCs, are advertised to the EVPN Route Controller as type-5 routes. If not configured, all prefixes consumed from external IP blocks are advertised. Only IPv4 IP address blocks with EXTERNAL visibility are supported. Advertising private IP blocks is not supported.
+	AllowExternalBlocks []string
 	// Possible values are:
 	//
 	// * DistributedVxlanConnection#DistributedVxlanConnection_CONNECTIVITY_TYPE_EVPN
@@ -38656,7 +38700,7 @@ func (s *DistributedVxlanConnectionStateNodeStatus) GetDataValue__() (vapiData_.
 	return dataVal, nil
 }
 
-// Project-level binding between an IP block and DNS zones. When a workload IP is allocated from the referenced IP block (e.g. on VM power-on), the system automatically creates a DnsRecord of type A in the zone referenced by a_record_zone_path. If ptr_record_zone_paths is set, a DnsRecord of type PTR is also auto-created; when the IP block spans multiple CIDRs, the PTR record for an allocated IP is placed in whichever referenced zone's domain name matches that IP's CIDR. Both a_record_zone_path and the ptr_record_zone_paths entries accept local or shared zones. The auto-created records are removed when the IP is deallocated (e.g. on VM power-off or deletion). Only one DnsAutoRecordConfig per ip_block_path is allowed per project. The ip_block_path, a_record_zone_path, and ptr_record_zone_path fields are immutable after creation. The config's project must have an existing DNS service before creating or updating the config.
+// Project-level binding between an IP block and DNS zones. When a workload IP is allocated from the referenced IP block (e.g. on VM power-on), the system automatically creates a DnsRecord of type A in the zone referenced by a_record_zone_path. If ptr_record_zone_paths is set, a DnsRecord of type PTR is also auto-created; when the IP block spans multiple CIDRs, the PTR record for an allocated IP is placed in whichever referenced zone's domain name matches that IP's CIDR. Both a_record_zone_path and the ptr_record_zone_paths entries accept local or shared zones. If all referenced zones belong to the config's own project (local zones), the IP block can have any visibility. If any referenced zone belongs to another project (shared zone), the IP block must have EXTERNAL visibility. The auto-created records are removed when the IP is deallocated (e.g. on VM power-off or deletion). Only one DnsAutoRecordConfig per ip_block_path is allowed per project. The ip_block_path, a_record_zone_path, and ptr_record_zone_path fields are immutable after creation. The config's project must have an existing DNS service before creating or updating the config.
 type DnsAutoRecordConfig struct {
 	// The server will populate this field when returing the resource. Ignored on PUT and POST.
 	Links []ResourceLink
@@ -38715,7 +38759,7 @@ type DnsAutoRecordConfig struct {
 	Overridden *bool
 	// Policy path to a DnsZone (local or shared) in which auto-created A records are placed. The zone must exist and be visible to this project. Immutable after creation. Example: /orgs/default/projects/project-1/dns-services/dns-svc-1/zones/zone-1
 	ARecordZonePath *string
-	// Policy path to the IP block from which workload IPs are allocated. When an IP is allocated from this block, an A record is automatically created in the referenced zone; a PTR record is also created if ptr_record_zone_paths is set. Immutable after creation. Only one DnsAutoRecordConfig per ip_block_path is allowed within a project. The IP block must be visible to the project. Example: /infra/ip-blocks/block-1
+	// Policy path to the IP block from which workload IPs are allocated. When an IP is allocated from this block, an A record is automatically created in the referenced zone; a PTR record is also created if ptr_record_zone_paths is set. Immutable after creation. Only one DnsAutoRecordConfig per ip_block_path is allowed within a project. The IP block must be visible to the project. If all referenced zones are local to the config's project, the IP block can have any visibility. If any referenced zone is shared from another project, the IP block must have EXTERNAL visibility. Example: /infra/ip-blocks/block-1
 	IpBlockPath *string
 	// Optional policy paths to DnsZones (local or shared) in which auto-created PTR (reverse DNS) records are placed. When absent or empty, no PTR record is auto-created. If the IP block referenced by ip_block_path spans multiple CIDRs, the PTR record for an allocated IP is placed in whichever referenced zone's domain name matches that IP's CIDR. Each zone must exist and be visible to this project. Immutable after creation. Example: /orgs/default/projects/project-1/dns-services/dns-svc-1/zones/reverse-zone
 	PtrRecordZonePaths []string
@@ -39312,7 +39356,7 @@ func (s *DnsSecurityProfile) GetDataValue__() (vapiData_.DataValue, []error) {
 	return dataVal, nil
 }
 
-// Associates a DNS Security Profile with an NSX Group to apply DNS security enforcement to group members.
+// Associates a DNS Security Profile with an NSX Group to apply DNS security enforcement to group members. Binding to a non-VMK group is regular DFW enforcement and is enforced only with a valid license; otherwise it is not enforced.
 type DnsSecurityProfileBindingMap struct {
 	// The server will populate this field when returing the resource. Ignored on PUT and POST.
 	Links []ResourceLink
@@ -40630,6 +40674,91 @@ func (s *DuplicateIPDetectionOptions) GetDataValue__() (vapiData_.DataValue, []e
 	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
 	if err != nil {
 		vapiLog_.Errorf("Error in ConvertToVapi for DuplicateIPDetectionOptions._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Reservation of one gateway address of a distributed vlan connection in the external IP blocks. The state is the one of each reserved IP address.
+type DvcGatewayAddressReservation struct {
+	// The gateway address in network address and prefix length format.
+	GatewayAddress *string
+	// The IP addresses that are reserved, or are to be reserved, for the gateway address, each with the IP block it is reserved in (or was tried in, when the reservation failed) and its state. Empty when no external IP block contains the addresses (nothing is reserved, the distributed vlan connection is still realized, and the addresses are reserved when such an IP block is created) and when the distributed vlan connection does not reserve its gateway addresses (subnet extension).
+	ReservedIps []DvcReservedIp
+}
+
+func (s *DvcGatewayAddressReservation) GetType__() vapiBindings_.BindingType {
+	return DvcGatewayAddressReservationBindingType()
+}
+
+func (s *DvcGatewayAddressReservation) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for DvcGatewayAddressReservation._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// A system reserved IP address of a gateway address of a distributed vlan connection and the IP block it is reserved in.
+type DvcReservedIp struct {
+	// The reserved IP address: the network, the host (gateway) or the broadcast address of an IPv4 gateway address, or the network or the host address of an IPv6 gateway address.
+	IpAddress *string
+	// Policy path of the external IP block the address is reserved in. Not set when no external IP block contains the gateway address (NO_MATCHING_IP_BLOCK).
+	IpBlockPath *string
+	// Possible values are:
+	//
+	// * DvcReservedIp#DvcReservedIp_STATE_RESERVED
+	// * DvcReservedIp#DvcReservedIp_STATE_RESERVATION_IN_PROGRESS
+	// * DvcReservedIp#DvcReservedIp_STATE_RESERVATION_FAILED
+	// * DvcReservedIp#DvcReservedIp_STATE_NO_MATCHING_IP_BLOCK
+	//
+	//  RESERVED - the address is reserved in the IP block. RESERVATION_IN_PROGRESS - the address is being reserved, or waits for the Local Manager (on a Federated Network Service) or for the release of an older reservation. RESERVATION_FAILED - the reservation of this address failed. The reason is in realization_entities. NO_MATCHING_IP_BLOCK - no external IP block contains the gateway address, so nothing is reserved. The only reserved IP listed for the gateway address is the gateway address itself, without an IP block. The reservation is made when a matching IP block is created. Not set for the addresses of pending_releases.
+	State *string
+}
+
+const DvcReservedIp_STATE_RESERVED = "RESERVED"
+const DvcReservedIp_STATE_RESERVATION_IN_PROGRESS = "RESERVATION_IN_PROGRESS"
+const DvcReservedIp_STATE_RESERVATION_FAILED = "RESERVATION_FAILED"
+const DvcReservedIp_STATE_NO_MATCHING_IP_BLOCK = "NO_MATCHING_IP_BLOCK"
+
+func (s *DvcReservedIp) GetType__() vapiBindings_.BindingType {
+	return DvcReservedIpBindingType()
+}
+
+func (s *DvcReservedIp) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for DvcReservedIp._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// The reservation of the gateway addresses of a distributed vlan connection in the IP blocks, with the realization entities of the distributed vlan connection. On a Federated Network Service the reservation is made by the Local Manager, asynchronously, and the Global Manager shows the answer of the Local Manager.
+type DvcStatus struct {
+	// The reservation of each IPv4 gateway address. IPv6 gateway addresses reserve nothing and are not listed.
+	GatewayReservations []DvcGatewayAddressReservation
+	// IP addresses still reserved in IPAM for this distributed vlan connection that its gateway addresses and IP blocks no longer call for, for example after a gateway address change or after an IP block was removed from the associated IP blocks, each with the IP block it is reserved in. They are released asynchronously and retried until the release succeeds.
+	PendingReleases []DvcReservedIp
+	// The realized entities of the distributed vlan connection, with the reason of a failure.
+	RealizationEntities []RealizationEntity
+}
+
+func (s *DvcStatus) GetType__() vapiBindings_.BindingType {
+	return DvcStatusBindingType()
+}
+
+func (s *DvcStatus) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for DvcStatus._GetDataValue method - %s",
 			vapiBindings_.VAPIerrorsToError(err).Error())
 		return nil, err
 	}
@@ -43335,7 +43464,7 @@ func (s *EsxProtectionFeature) GetDataValue__() (vapiData_.DataValue, []error) {
 	return dataVal, nil
 }
 
-// Ordered list of ESX-protection related Rules.
+// Ordered list of ESX-protection related Rules. Applied To may also include non-VMK groups. Enforcement on those members is regular DFW enforcement and happens only with a valid license; otherwise it is not enforced.
 type EsxProtectionPolicy struct {
 	// The server will populate this field when returing the resource. Ignored on PUT and POST.
 	Links []ResourceLink
@@ -43473,7 +43602,7 @@ func (s *EsxProtectionPolicyListResult) GetDataValue__() (vapiData_.DataValue, [
 	return dataVal, nil
 }
 
-// A rule indicates the action to be performed for various types of management traffic flowing through the Host management VMK nics. In the system appliance policy (esx_protection_appliance_policy) the sequence numbers 0 to 20 are reserved for the system default rules shipped in that policy: a rule created there, or moved there, must use a sequence_number of 21 or higher, otherwise the request is rejected.
+// A rule indicates the action to be performed for various types of management traffic flowing through the Host management VMK nics. In the system appliance policy (esx_protection_appliance_policy) the sequence numbers 0 to 20 are reserved for the system default rules shipped in that policy: a rule created there, or moved there, must use a sequence_number of 21 or higher, otherwise the request is rejected. Applied To may also include non-VMK groups. Enforcement on those members is regular DFW enforcement and happens only with a valid license; otherwise it is not enforced.
 type EsxProtectionRule struct {
 	// The server will populate this field when returing the resource. Ignored on PUT and POST.
 	Links []ResourceLink
@@ -50142,6 +50271,27 @@ func (s *GlobalRestoreStatus) GetDataValue__() (vapiData_.DataValue, []error) {
 	return dataVal, nil
 }
 
+// Certificate specification of the GM VM.
+type GmCertificate struct {
+	// PEM-encoded API certificate of the GM VM.
+	Certificate *string
+}
+
+func (s *GmCertificate) GetType__() vapiBindings_.BindingType {
+	return GmCertificateBindingType()
+}
+
+func (s *GmCertificate) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for GmCertificate._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
 // Additional configuration required for federation at Site.
 type GmFederationSiteConfig struct {
 	// IP Addresses to be allocated for transit segment when the gateway is stretched. Note that Global Manager will carve out the IP Pool for each site to be used for edge nodes when gateway is stretched based on the user provided subnet and maximum number of edge nodes allowed per site. format: ip-cidr-block
@@ -50279,35 +50429,12 @@ func (s *GmRtepConfig) GetDataValue__() (vapiData_.DataValue, []error) {
 	return dataVal, nil
 }
 
-// Thumbprint specification of the GM VM.
-type GmThumbprint struct {
-	// Thumbprint of the GM VM.
-	Thumbprint *string
-}
-
-func (s *GmThumbprint) GetType__() vapiBindings_.BindingType {
-	return GmThumbprintBindingType()
-}
-
-func (s *GmThumbprint) GetDataValue__() (vapiData_.DataValue, []error) {
-	typeConverter := vapiBindings_.NewTypeConverter()
-	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
-	if err != nil {
-		vapiLog_.Errorf("Error in ConvertToVapi for GmThumbprint._GetDataValue method - %s",
-			vapiBindings_.VAPIerrorsToError(err).Error())
-		return nil, err
-	}
-	return dataVal, nil
-}
-
 // Specification for the GM VM info.
 type GmVmInfo struct {
 	// IP address of the GM VM.
 	GmIp *string
 	// Username of the GM VM.
 	GmUsername *string
-	// Thumbprint of the GM VM.
-	Thumbprint *string
 }
 
 func (s *GmVmInfo) GetType__() vapiBindings_.BindingType {
@@ -50325,15 +50452,17 @@ func (s *GmVmInfo) GetDataValue__() (vapiData_.DataValue, []error) {
 	return dataVal, nil
 }
 
-// GM VM info and password
+// GM VM info and password. Supply the API certificate returned by POST /gm-import/gm-vm-certificate as certificate. The service rejects a request without a certificate (error 37053). The schema marks certificate and thumbprint optional only so that clients built against the thumbprint contract keep compiling; thumbprint is deprecated and ignored.
 type GmVmInfoWithPassword struct {
+	// PEM-encoded API certificate of the GM VM.
+	Certificate *string
 	// IP address of the GM VM.
 	GmIp *string
 	// Password for the GM VM.
 	GmPassword *string
 	// Username of the GM VM.
 	GmUsername *string
-	// Thumbprint of the GM VM.
+	// SHA-256 thumbprint of the GM VM API certificate.
 	Thumbprint *string
 }
 
@@ -51903,6 +52032,7 @@ type HostCompatibilityInfo struct {
 	// * HostCompatibilityInfo#HostCompatibilityInfo_STATUS_COMPATIBLE
 	// * HostCompatibilityInfo#HostCompatibilityInfo_STATUS_PARTIALLY_COMPATIBLE
 	// * HostCompatibilityInfo#HostCompatibilityInfo_STATUS_INCOMPATIBLE
+	// * HostCompatibilityInfo#HostCompatibilityInfo_STATUS_UNAVAILABLE
 	//
 	//  Host protection status
 	Status *string
@@ -51911,6 +52041,7 @@ type HostCompatibilityInfo struct {
 const HostCompatibilityInfo_STATUS_COMPATIBLE = "COMPATIBLE"
 const HostCompatibilityInfo_STATUS_PARTIALLY_COMPATIBLE = "PARTIALLY_COMPATIBLE"
 const HostCompatibilityInfo_STATUS_INCOMPATIBLE = "INCOMPATIBLE"
+const HostCompatibilityInfo_STATUS_UNAVAILABLE = "UNAVAILABLE"
 
 func (s *HostCompatibilityInfo) GetType__() vapiBindings_.BindingType {
 	return HostCompatibilityInfoBindingType()
@@ -53344,6 +53475,8 @@ type IPDiscoveryProfile struct {
 	MarkedForDelete *bool
 	// Global intent objects cannot be modified locally by the user. However, certain global intent objects can be overridden locally by use of this property. In such cases, the overridden local values take precedence over the globally defined values for the properties.
 	Overridden *bool
+	// Retention period for idle ARP and Neighbor Discovery (ND) bindings after they become inactive, in minutes. Applies only while the corresponding probe (arp_probe or nd_probe) is disabled. Zero disables the idle tier. A non-zero value must be greater than arp_nd_binding_timeout. format: int32
+	ArpNdBindingIdleTimeout *int64
 	// This property controls the ARP and ND cache timeout period. It is recommended that this property be greater than the ARP/ND cache timeout on the VM. format: int32
 	ArpNdBindingTimeout  *int64
 	DuplicateIpDetection *DuplicateIPDetectionOptions
@@ -58131,40 +58264,6 @@ func (s *IdsContainerClusterFlowDetails) GetDataValue__() (vapiData_.DataValue, 
 	return dataVal, nil
 }
 
-// List of all affected containers pertaining to a specific signature for intrusion events seen on host.
-type IdsContainerList struct {
-	// The server will populate this field when returing the resource. Ignored on PUT and POST.
-	Links []ResourceLink
-	// Schema for this resource
-	Schema *string
-	Self   *SelfResourceLink
-	// Opaque cursor to be used for getting next page of records (supplied by current result page)
-	Cursor *string
-	// Count of results found (across all pages), set only on first page format: int64
-	ResultCount *int64
-	// If true, results are sorted in ascending order
-	SortAscending *bool
-	// Field by which records are sorted
-	SortBy *string
-	// List of all affected containers specific to a particular signature.
-	Results []string
-}
-
-func (s *IdsContainerList) GetType__() vapiBindings_.BindingType {
-	return IdsContainerListBindingType()
-}
-
-func (s *IdsContainerList) GetDataValue__() (vapiData_.DataValue, []error) {
-	typeConverter := vapiBindings_.NewTypeConverter()
-	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
-	if err != nil {
-		vapiLog_.Errorf("Error in ConvertToVapi for IdsContainerList._GetDataValue method - %s",
-			vapiBindings_.VAPIerrorsToError(err).Error())
-		return nil, err
-	}
-	return dataVal, nil
-}
-
 // IDS custom signature
 type IdsCustomSignature struct {
 	// The server will populate this field when returing the resource. Ignored on PUT and POST.
@@ -61292,13 +61391,12 @@ func (s *IdsSignatureVersionListResult) GetDataValue__() (vapiData_.DataValue, [
 type IdsSignaturesForVulnerabilitiesPublished struct {
 	// Possible values are:
 	//
-	// * IdsSignaturesForVulnerabilitiesPublished#IdsSignaturesForVulnerabilitiesPublished_CVSS_RANGES_NONE
 	// * IdsSignaturesForVulnerabilitiesPublished#IdsSignaturesForVulnerabilitiesPublished_CVSS_RANGES_LOW
 	// * IdsSignaturesForVulnerabilitiesPublished#IdsSignaturesForVulnerabilitiesPublished_CVSS_RANGES_MEDIUM
 	// * IdsSignaturesForVulnerabilitiesPublished#IdsSignaturesForVulnerabilitiesPublished_CVSS_RANGES_HIGH
 	// * IdsSignaturesForVulnerabilitiesPublished#IdsSignaturesForVulnerabilitiesPublished_CVSS_RANGES_CRITICAL
 	//
-	//  Specify the list of Common Vulnerability Scoring System (CVSS) severity score bands used to filter signatures for vulnerabilities published. If omitted or empty, all signatures for vulnerabilities published within the publication window qualify regardless of CVSS score.
+	//  Specify the list of Common Vulnerability Scoring System (CVSS) severity score bands used to filter signatures for vulnerabilities published. If omitted or empty, all signatures for vulnerabilities published within the publication window qualify regardless of CVSS score, including signatures that have no CVSS score. If one or more bands are given, only signatures whose CVSS score falls in one of them qualify.
 	CvssRanges []string
 	// Enable dynamic evaluation of signatures for vulnerabilities published within the specified time window. When set to true, signatures associated with Common Vulnerabilities and Exposures (CVEs) published within the specified time window and matching Common Vulnerability Scoring System (CVSS) severity score bands are dynamically included.
 	Enabled *bool
@@ -61306,7 +61404,6 @@ type IdsSignaturesForVulnerabilitiesPublished struct {
 	TimeWindowDays *int64
 }
 
-const IdsSignaturesForVulnerabilitiesPublished_CVSS_RANGES_NONE = "NONE"
 const IdsSignaturesForVulnerabilitiesPublished_CVSS_RANGES_LOW = "LOW"
 const IdsSignaturesForVulnerabilitiesPublished_CVSS_RANGES_MEDIUM = "MEDIUM"
 const IdsSignaturesForVulnerabilitiesPublished_CVSS_RANGES_HIGH = "HIGH"
@@ -62313,8 +62410,7 @@ type InfraNetwork struct {
 	Mtu *int64
 	// Possible values are:
 	//
-	// * InfraNetwork#InfraNetwork_SERVICE_TYPE_FAULT_TOLERANCE_LOGGING
-	// * InfraNetwork#InfraNetwork_SERVICE_TYPE_MANAGEMENT
+	// * InfraNetwork#InfraNetwork_SERVICE_TYPE_NONE
 	// * InfraNetwork#InfraNetwork_SERVICE_TYPE_VSPHERE_PROVISIONING
 	// * InfraNetwork#InfraNetwork_SERVICE_TYPE_VSPHERE_REPLICATION
 	// * InfraNetwork#InfraNetwork_SERVICE_TYPE_VSPHERE_REPLICATION_NFC
@@ -62328,14 +62424,13 @@ type InfraNetwork struct {
 	// * InfraNetwork#InfraNetwork_SERVICE_TYPE_VSAN_EXTERNAL
 	// * InfraNetwork#InfraNetwork_SERVICE_TYPE_VNETWORKING
 	//
-	//  Type of service which this network supports (e.g., management, vmotion, vsan, vnetworking).
+	//  Type of service which this network supports (e.g., management, vmotion, vsan, vnetworking). Same values as VmknicServiceType in the VCP vnetworking/infra Network schema.
 	ServiceType *string
 	// The VLAN ID for the network. format: int64
 	VlanId *int64
 }
 
-const InfraNetwork_SERVICE_TYPE_FAULT_TOLERANCE_LOGGING = "FAULT_TOLERANCE_LOGGING"
-const InfraNetwork_SERVICE_TYPE_MANAGEMENT = "MANAGEMENT"
+const InfraNetwork_SERVICE_TYPE_NONE = "NONE"
 const InfraNetwork_SERVICE_TYPE_VSPHERE_PROVISIONING = "VSPHERE_PROVISIONING"
 const InfraNetwork_SERVICE_TYPE_VSPHERE_REPLICATION = "VSPHERE_REPLICATION"
 const InfraNetwork_SERVICE_TYPE_VSPHERE_REPLICATION_NFC = "VSPHERE_REPLICATION_NFC"
@@ -63462,6 +63557,106 @@ func (s *IpAddressAllocationListResult) GetDataValue__() (vapiData_.DataValue, [
 	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
 	if err != nil {
 		vapiLog_.Errorf("Error in ConvertToVapi for IpAddressAllocationListResult._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// An IP-MAC-VLAN binding on a segment port, with the binding_sources that reported it and attributes that classify it. Bindings can be learned through ARP, ND, DHCP or DHCPv6 snooping, reported by VMware Tools, or configured by the user.
+type IpAddressBindingEntry struct {
+	// Time at which the ARP or ND binding became idle in milliseconds since epoch. Set only when binding_sources includes RP_SNOOPING or ND_SNOOPING and binding_attributes does not include ACTIVE; otherwise omitted. format: int64
+	ArpNdBindingIdleStartTimestamp *int64
+	// Possible values are:
+	//
+	// * IpAddressBindingEntry#IpAddressBindingEntry_BINDING_ATTRIBUTES_LINK_LOCAL_IP
+	// * IpAddressBindingEntry#IpAddressBindingEntry_BINDING_ATTRIBUTES_IP_IN_L3_SUBNET
+	// * IpAddressBindingEntry#IpAddressBindingEntry_BINDING_ATTRIBUTES_IP_SUBNET_NOT_CLASSIFIED
+	// * IpAddressBindingEntry#IpAddressBindingEntry_BINDING_ATTRIBUTES_IP_NOT_IN_L3_SUBNET
+	// * IpAddressBindingEntry#IpAddressBindingEntry_BINDING_ATTRIBUTES_ACTIVE
+	// * IpAddressBindingEntry#IpAddressBindingEntry_BINDING_ATTRIBUTES_PREFERRED
+	// * IpAddressBindingEntry#IpAddressBindingEntry_BINDING_ATTRIBUTES_OBSERVED
+	// * IpAddressBindingEntry#IpAddressBindingEntry_BINDING_ATTRIBUTES_REALIZED
+	// * IpAddressBindingEntry#IpAddressBindingEntry_BINDING_ATTRIBUTES_SPOOFGUARD_DISALLOWED
+	//
+	//  Attributes that apply to this binding.
+	BindingAttributes []string
+	// Every source that reported this binding, with the time each one discovered it.
+	BindingSources []IpAddressBindingSource
+	// Policy paths of other ports on the same segment that claim this IP address and have a more recent claim than this port.
+	ConflictingPortPaths []string
+	// IPv4 or IPv6 address of the binding. format: ip
+	IpAddress *string
+	// MAC address of the binding. format: mac-address
+	MacAddress *string
+	// VLAN ID of the binding. format: int64
+	Vlan *int64
+}
+
+const IpAddressBindingEntry_BINDING_ATTRIBUTES_LINK_LOCAL_IP = "LINK_LOCAL_IP"
+const IpAddressBindingEntry_BINDING_ATTRIBUTES_IP_IN_L3_SUBNET = "IP_IN_L3_SUBNET"
+const IpAddressBindingEntry_BINDING_ATTRIBUTES_IP_SUBNET_NOT_CLASSIFIED = "IP_SUBNET_NOT_CLASSIFIED"
+const IpAddressBindingEntry_BINDING_ATTRIBUTES_IP_NOT_IN_L3_SUBNET = "IP_NOT_IN_L3_SUBNET"
+const IpAddressBindingEntry_BINDING_ATTRIBUTES_ACTIVE = "ACTIVE"
+const IpAddressBindingEntry_BINDING_ATTRIBUTES_PREFERRED = "PREFERRED"
+const IpAddressBindingEntry_BINDING_ATTRIBUTES_OBSERVED = "OBSERVED"
+const IpAddressBindingEntry_BINDING_ATTRIBUTES_REALIZED = "REALIZED"
+const IpAddressBindingEntry_BINDING_ATTRIBUTES_SPOOFGUARD_DISALLOWED = "SPOOFGUARD_DISALLOWED"
+
+func (s *IpAddressBindingEntry) GetType__() vapiBindings_.BindingType {
+	return IpAddressBindingEntryBindingType()
+}
+
+func (s *IpAddressBindingEntry) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for IpAddressBindingEntry._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Source that reported an IP address binding, and the time at which it discovered the binding.
+type IpAddressBindingSource struct {
+	// Time at which this source discovered the binding in milliseconds since epoch. format: int64
+	DiscoveryTimestamp *int64
+	// Possible values are:
+	//
+	// * IpAddressBindingSource#IpAddressBindingSource_TYPE_INVALID
+	// * IpAddressBindingSource#IpAddressBindingSource_TYPE_UNKNOWN
+	// * IpAddressBindingSource#IpAddressBindingSource_TYPE_USER_DEFINED
+	// * IpAddressBindingSource#IpAddressBindingSource_TYPE_ARP_SNOOPING
+	// * IpAddressBindingSource#IpAddressBindingSource_TYPE_DHCP_SNOOPING
+	// * IpAddressBindingSource#IpAddressBindingSource_TYPE_VM_TOOLS
+	// * IpAddressBindingSource#IpAddressBindingSource_TYPE_ND_SNOOPING
+	// * IpAddressBindingSource#IpAddressBindingSource_TYPE_DHCPV6_SNOOPING
+	// * IpAddressBindingSource#IpAddressBindingSource_TYPE_VM_TOOLS_V6
+	//
+	//  Source of the learned binding.
+	Type_ *string
+}
+
+const IpAddressBindingSource_TYPE_INVALID = "INVALID"
+const IpAddressBindingSource_TYPE_UNKNOWN = "UNKNOWN"
+const IpAddressBindingSource_TYPE_USER_DEFINED = "USER_DEFINED"
+const IpAddressBindingSource_TYPE_ARP_SNOOPING = "ARP_SNOOPING"
+const IpAddressBindingSource_TYPE_DHCP_SNOOPING = "DHCP_SNOOPING"
+const IpAddressBindingSource_TYPE_VM_TOOLS = "VM_TOOLS"
+const IpAddressBindingSource_TYPE_ND_SNOOPING = "ND_SNOOPING"
+const IpAddressBindingSource_TYPE_DHCPV6_SNOOPING = "DHCPV6_SNOOPING"
+const IpAddressBindingSource_TYPE_VM_TOOLS_V6 = "VM_TOOLS_V6"
+
+func (s *IpAddressBindingSource) GetType__() vapiBindings_.BindingType {
+	return IpAddressBindingSourceBindingType()
+}
+
+func (s *IpAddressBindingSource) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for IpAddressBindingSource._GetDataValue method - %s",
 			vapiBindings_.VAPIerrorsToError(err).Error())
 		return nil, err
 	}
@@ -76859,7 +77054,7 @@ type LmSiteInfo struct {
 	GrpcConnectivityStatus *string
 	// Id of the LM site.
 	Id *string
-	// IP address of the LM site.
+	// IP address of the LM site. This is the cluster virtual IP when one is configured, otherwise the address of one of the LM nodes.Not set if the address is unknown.
 	Ip *string
 	// Name of the LM site.
 	Name *string
@@ -77706,7 +77901,7 @@ type LogicalRouterStatus struct {
 	LocaleOperationMode *string
 	// The id of the logical router
 	LogicalRouterId *string
-	// Per Node Status
+	// Status of the logical router on each Edge or Virtual Network Appliance (VNA) node hosting it. The status of the Virtual Network Service (VNS) nodes is reported in vns_service_cluster_status.
 	PerNodeStatus []LogicalRouterStatusPerNode
 }
 
@@ -80826,6 +81021,8 @@ func (s *NatStatisticsPerTransportNode) GetDataValue__() (vapiData_.DataValue, [
 
 // Contains Neighbor Discovery Protocol (ND) snooping related configuration.
 type NdSnoopingConfig struct {
+	// Enables active probing of Neighbor Discovery (ND) bindings before arp_nd_binding_timeout expires. Responsive bindings are refreshed; unanswered bindings are removed. When disabled, bindings that are inactive after arp_nd_binding_timeout has elapsed are marked idle and then removed once arp_nd_binding_idle_timeout has elapsed. Requires nd_snooping_enabled.
+	NdProbe *bool
 	// Enable this method will snoop the NS (Neighbor Solicitation) and NA (Neighbor Advertisement) messages in the ND (Neighbor Discovery Protocol) family of messages which are transmitted by a VM. From the NS messages, we will learn about the source which sent this NS message. From the NA message, we will learn the resolved address in the message which the VM is a recipient of. Addresses snooped by this method are subject to TOFU (Trust on First Use) policies as enforced by the system.
 	NdSnoopingEnabled *bool
 	// Maximum number of ND (Neighbor Discovery Protocol) snooped IPv6 addresses format: int32
@@ -81378,7 +81575,7 @@ func (s *NetworkServiceAllocationListResult) GetDataValue__() (vapiData_.DataVal
 type NetworkServiceNodeStatistics struct {
 	// Number of services allocated on the VNS node format: int64
 	AllocatedServicesCount *int64
-	// BFD sessions for this node. An empty array indicates that no sessions are reported, including when collection has not yet been implemented.
+	// BFD sessions for this node. An empty array indicates that no sessions are reported.
 	BfdSessions             []BfdSessionStatistics
 	ControlConnectionStatus *StatusCount
 	CrxResourceUsage        *CrxResourceUsage
@@ -81387,16 +81584,16 @@ type NetworkServiceNodeStatistics struct {
 	DisplayName *string
 	// Errors associated with unavailable node metrics. Omitted or empty when no metric errors are reported.
 	ErrorDetails []VnsErrorDetail
-	// For source=realtime, the query time when the host returned traffic counters or control connection status. For source=cached, the time the host produced the periodic report. Both are in milliseconds since the Unix epoch. Omitted when no statistics are returned or the report timestamp is unavailable. format: int64
+	// The time the host produced the periodic report, in milliseconds since the Unix epoch. Omitted when no statistics are returned or the report timestamp is unavailable. format: int64
 	LastUpdateTimestamp *int64
-	// Maximum number of services that can be allocated on the VNS node format: int64
+	// Maximum number of full-service placements supported by the node. format: int64
 	MaxAvailableServices *int64
 	// Policy path of the VNS node
 	NodePath *string
 	// Path of the peer node in the HA pair, if the VNS node is deployed in an active-standby configuration.
 	PeerNodePath             *string
 	ServiceTrafficStatistics *TrafficStatistics
-	// Time since the VNS node started, in milliseconds. Collection is deferred; current node responses omit this field. format: int64
+	// Time since the VNS node started, in milliseconds. Omitted when unavailable. format: int64
 	Uptime *int64
 }
 
@@ -82014,6 +82211,8 @@ type NodeInterfaceProperties struct {
 	InterfaceType *string
 	// UUID of the interface
 	InterfaceUuid *string
+	// True when the VMkernel adapter is attached to an NSX-backed distributed portgroup. False when its distributed portgroup has confirmed non-NSX backing. Omitted for physical interfaces, for adapters without a distributed portgroup attachment, or when the backing is unknown.
+	IsNsxBackedDvpg *bool
 	// Device key.
 	Key *string
 	// Possible values are:
@@ -93721,7 +93920,7 @@ func (s *PolicyFirewallCpuMemThresholdsProfileListResult) GetDataValue__() (vapi
 	return dataVal, nil
 }
 
-// This entity will be used to establish association between Firewall Flood Protection profile and Group. Using this entity, user can specify intent for applying Firewall Flood Protection profile to particular Group.
+// This entity will be used to establish association between Firewall Flood Protection profile and Group. Using this entity, user can specify intent for applying Firewall Flood Protection profile to particular Group. Binding to a non-VMK group is regular DFW enforcement and is enforced only with a valid license; otherwise it is not enforced.
 type PolicyFirewallFloodProtectionProfileBindingMap struct {
 	// The server will populate this field when returing the resource. Ignored on PUT and POST.
 	Links []ResourceLink
@@ -94133,8 +94332,6 @@ type PolicyFirewallSessionTimerProfile struct {
 	MarkedForDelete *bool
 	// Global intent objects cannot be modified locally by the user. However, certain global intent objects can be overridden locally by use of this property. In such cases, the overridden local values take precedence over the globally defined values for the properties.
 	Overridden *bool
-	// The timeout value in seconds after which a bypassed fragmented packet's cache entry expires. This setting is applicable to ESX Protection only and has no effect on Edges (i.e, Gateway, or Logical Router). When unset, the ESX Protection datapath default is used. format: int64
-	BypassFragmentCache *int64
 	// The timeout value for the connection after an ICMP error came back in response to an ICMP packet. The default value for Edges (i.e, Gateway, or Logical Router) may be different than Distributed Firewall hosts. format: int64
 	IcmpErrorReply *int64
 	// The timeout value of connection in seconds after the first packet. This will be the initial timeout for the new ICMP flow. The default value for Edges (i.e, Gateway, or Logical Router) may be different than Distributed Firewall hosts. format: int64
@@ -94174,7 +94371,7 @@ func (s *PolicyFirewallSessionTimerProfile) GetDataValue__() (vapiData_.DataValu
 	return dataVal, nil
 }
 
-// This entity will be used to establish association between Firewall Timer session profile and Group. Using this entity, user can specify intent for applying Firewall Timer session profile to particular Group.
+// This entity will be used to establish association between Firewall Timer session profile and Group. Using this entity, user can specify intent for applying Firewall Timer session profile to particular Group. Binding to a non-VMK group is regular DFW enforcement and is enforced only with a valid license; otherwise it is not enforced.
 type PolicyFirewallSessionTimerProfileBindingMap struct {
 	// The server will populate this field when returing the resource. Ignored on PUT and POST.
 	Links []ResourceLink
@@ -95692,6 +95889,7 @@ type PolicyIdsAffectedEntitiesRequest struct {
 	//
 	// * PolicyIdsAffectedEntitiesRequest#PolicyIdsAffectedEntitiesRequest_ENTITY_TYPE_VM
 	// * PolicyIdsAffectedEntitiesRequest#PolicyIdsAffectedEntitiesRequest_ENTITY_TYPE_GATEWAY
+	// * PolicyIdsAffectedEntitiesRequest#PolicyIdsAffectedEntitiesRequest_ENTITY_TYPE_CONTAINER
 	//
 	//  Affected Entity Type
 	EntityType *string
@@ -95701,6 +95899,7 @@ type PolicyIdsAffectedEntitiesRequest struct {
 
 const PolicyIdsAffectedEntitiesRequest_ENTITY_TYPE_VM = "VM"
 const PolicyIdsAffectedEntitiesRequest_ENTITY_TYPE_GATEWAY = "GATEWAY"
+const PolicyIdsAffectedEntitiesRequest_ENTITY_TYPE_CONTAINER = "CONTAINER"
 
 func (s *PolicyIdsAffectedEntitiesRequest) GetType__() vapiBindings_.BindingType {
 	return PolicyIdsAffectedEntitiesRequestBindingType()
@@ -95725,6 +95924,7 @@ type PolicyIdsAffectedEntity struct {
 	//
 	// * PolicyIdsAffectedEntity#PolicyIdsAffectedEntity_ENTITY_TYPE_VM
 	// * PolicyIdsAffectedEntity#PolicyIdsAffectedEntity_ENTITY_TYPE_GATEWAY
+	// * PolicyIdsAffectedEntity#PolicyIdsAffectedEntity_ENTITY_TYPE_CONTAINER
 	//
 	//  Type of the entity.
 	EntityType *string
@@ -95736,6 +95936,7 @@ type PolicyIdsAffectedEntity struct {
 
 const PolicyIdsAffectedEntity_ENTITY_TYPE_VM = "VM"
 const PolicyIdsAffectedEntity_ENTITY_TYPE_GATEWAY = "GATEWAY"
+const PolicyIdsAffectedEntity_ENTITY_TYPE_CONTAINER = "CONTAINER"
 
 func (s *PolicyIdsAffectedEntity) GetType__() vapiBindings_.BindingType {
 	return PolicyIdsAffectedEntityBindingType()
@@ -104004,7 +104205,7 @@ type PortAttachment struct {
 	// * PortAttachment#PortAttachment_ALLOCATE_ADDRESSES_SLAAC
 	// * PortAttachment#PortAttachment_ALLOCATE_ADDRESSES_NONE
 	//
-	//  Indicate how IP will be allocated for the port. Enum BOTH references IP pool and MAC pool. Enum NONE is no allocation. Support for DHCP, DHCPv6, and SLAAC has been removed in VCF 9.1. IP addresses will not be auto allocated for these configurations. Please make sure to update your configuration accordingly.
+	//  Indicate how IP will be allocated for the port. Enum BOTH references IP pool and MAC pool. Enum NONE is no allocation. Support for DHCP, DHCPv6, and SLAAC has been removed in VCF 9.1. IP addresses will not be auto allocated for these configurations. For VPC subnet ports, API requests that set these enums will be rejected.
 	AllocateAddresses *string
 	// ID used to identify/look up a child attachment behind a parent attachment
 	AppId *string
@@ -105604,6 +105805,10 @@ func (s *ProjectIpAddressAllocationListResult) GetDataValue__() (vapiData_.DataV
 
 // Status of a Project IP address allocation. On a Local Manager the allocation is synchronous, hence ip_allocation_status is always SUCCESS. On a Federated Network Service (FNS) the allocation is deferred to the Local Manager and ip_allocation_status tracks the asynchronous lifecycle.
 type ProjectIpAddressAllocationStatus struct {
+	// IP address, CIDR or range that was allocated. Present only when ip_allocation_status is SUCCESS. format: address-or-block-or-range
+	AllocationIps *string
+	// Reason of the allocation failure. Present only when ip_allocation_status is ERROR.
+	ErrorMessage *string
 	// Possible values are:
 	//
 	// * ProjectIpAddressAllocationStatus#ProjectIpAddressAllocationStatus_IP_ALLOCATION_STATUS_IN_PROGRESS
@@ -105612,6 +105817,8 @@ type ProjectIpAddressAllocationStatus struct {
 	//
 	//  Tracks the IP allocation lifecycle. IN_PROGRESS - intent accepted, awaiting IP allocation on the Local Manager. SUCCESS - IP allocation succeeded. ERROR - IP allocation failed on the Local Manager.
 	IpAllocationStatus *string
+	// Time in milliseconds since epoch when the Local Manager last updated the allocation status. format: int64
+	LastUpdateTime *int64
 }
 
 const ProjectIpAddressAllocationStatus_IP_ALLOCATION_STATUS_IN_PROGRESS = "IN_PROGRESS"
@@ -105627,6 +105834,90 @@ func (s *ProjectIpAddressAllocationStatus) GetDataValue__() (vapiData_.DataValue
 	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
 	if err != nil {
 		vapiLog_.Errorf("Error in ConvertToVapi for ProjectIpAddressAllocationStatus._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Allocation status of one Project IP address allocation, as returned in a list of statuses.
+type ProjectIpAddressAllocationStatusEntry struct {
+	// IP address, CIDR or range that was allocated. Present only when ip_allocation_status is SUCCESS. format: address-or-block-or-range
+	AllocationIps *string
+	// Reason of the allocation failure. Present only when ip_allocation_status is ERROR.
+	ErrorMessage *string
+	// Possible values are:
+	//
+	// * ProjectIpAddressAllocationStatusEntry#ProjectIpAddressAllocationStatusEntry_IP_ALLOCATION_STATUS_IN_PROGRESS
+	// * ProjectIpAddressAllocationStatusEntry#ProjectIpAddressAllocationStatusEntry_IP_ALLOCATION_STATUS_SUCCESS
+	// * ProjectIpAddressAllocationStatusEntry#ProjectIpAddressAllocationStatusEntry_IP_ALLOCATION_STATUS_ERROR
+	//
+	//  Tracks the IP allocation lifecycle. IN_PROGRESS - intent accepted, awaiting IP allocation on the Local Manager. SUCCESS - IP allocation succeeded. ERROR - IP allocation failed on the Local Manager.
+	IpAllocationStatus *string
+	// Time in milliseconds since epoch when the Local Manager last updated the allocation status. format: int64
+	LastUpdateTime *int64
+	// Policy path of the ProjectIpAddressAllocation this status belongs to.
+	AllocationPath *string
+	// Possible values are:
+	//
+	// * ProjectIpAddressAllocationStatusEntry#ProjectIpAddressAllocationStatusEntry_IP_ADDRESS_TYPE_IPV4
+	// * ProjectIpAddressAllocationStatusEntry#ProjectIpAddressAllocationStatusEntry_IP_ADDRESS_TYPE_IPV6
+	//
+	//  Address family of the allocation.
+	IpAddressType *string
+	// Policy path of the IP block the IP was allocated from.
+	IpBlock *string
+}
+
+const ProjectIpAddressAllocationStatusEntry_IP_ALLOCATION_STATUS_IN_PROGRESS = "IN_PROGRESS"
+const ProjectIpAddressAllocationStatusEntry_IP_ALLOCATION_STATUS_SUCCESS = "SUCCESS"
+const ProjectIpAddressAllocationStatusEntry_IP_ALLOCATION_STATUS_ERROR = "ERROR"
+const ProjectIpAddressAllocationStatusEntry_IP_ADDRESS_TYPE_IPV4 = "IPV4"
+const ProjectIpAddressAllocationStatusEntry_IP_ADDRESS_TYPE_IPV6 = "IPV6"
+
+func (s *ProjectIpAddressAllocationStatusEntry) GetType__() vapiBindings_.BindingType {
+	return ProjectIpAddressAllocationStatusEntryBindingType()
+}
+
+func (s *ProjectIpAddressAllocationStatusEntry) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for ProjectIpAddressAllocationStatusEntry._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// List of Project IP address allocation statuses
+type ProjectIpAddressAllocationStatusListResult struct {
+	// The server will populate this field when returing the resource. Ignored on PUT and POST.
+	Links []ResourceLink
+	// Schema for this resource
+	Schema *string
+	Self   *SelfResourceLink
+	// Opaque cursor to be used for getting next page of records (supplied by current result page)
+	Cursor *string
+	// Count of results found (across all pages), set only on first page format: int64
+	ResultCount *int64
+	// If true, results are sorted in ascending order
+	SortAscending *bool
+	// Field by which records are sorted
+	SortBy *string
+	// List of ProjectIpAddressAllocationStatusEntry
+	Results []ProjectIpAddressAllocationStatusEntry
+}
+
+func (s *ProjectIpAddressAllocationStatusListResult) GetType__() vapiBindings_.BindingType {
+	return ProjectIpAddressAllocationStatusListResultBindingType()
+}
+
+func (s *ProjectIpAddressAllocationStatusListResult) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for ProjectIpAddressAllocationStatusListResult._GetDataValue method - %s",
 			vapiBindings_.VAPIerrorsToError(err).Error())
 		return nil, err
 	}
@@ -110219,11 +110510,21 @@ func (s *ResourceLink) GetDataValue__() (vapiData_.DataValue, []error) {
 
 // A ResourceObject contains the path and properties of the resource that needs to be shared.
 type ResourceObject struct {
+	// Possible values are:
+	//
+	// * ResourceObject#ResourceObject_CONSUMERS_RULE
+	// * ResourceObject#ResourceObject_CONSUMERS_AUTO_RECORD_CONFIG
+	//
+	//  Allow-list of consumers that share recipients can use to reference this resource. When not configured, the share framework imposes no consumer restrictions. DNS_RULE: Allows a DnsRule in a recipient project to reference this zone through shared_zone_path for DNS query forwarding. Selecting this value permits eligible FORWARD rules to forward matching DNS queries to the shared zone. This value is supported for DNS Zone sharing. DNS_AUTO_RECORD_CONFIG: Allows a DnsAutoRecordConfig in a recipient project to reference this zone through a_record_zone_path for A records, or ptr_record_zone_paths for PTR records in reverse zones. Selecting this value permits automatic DNS record creation when workload IPs are allocated from the configured IP block, and record removal when those IPs are deallocated, under the existing DNS rules. This value is supported for DNS Zone sharing.
+	Consumers []string
 	// Whether the children of the shared resource_path are shared (true) or just the entity represented by the path is shared (false). The default value is false.
 	IncludeChildren *bool
 	// Represents the path of the resource to be shared. The entity represented by this shared resources is shared with all the Orgs or Projects contexts that the Share container references.
 	ResourcePath *string
 }
+
+const ResourceObject_CONSUMERS_RULE = "DNS_RULE"
+const ResourceObject_CONSUMERS_AUTO_RECORD_CONFIG = "DNS_AUTO_RECORD_CONFIG"
 
 func (s *ResourceObject) GetType__() vapiBindings_.BindingType {
 	return ResourceObjectBindingType()
@@ -111563,7 +111864,7 @@ func (s *RouteControllerBgpNeighborsStatusListResult) GetDataValue__() (vapiData
 	return dataVal, nil
 }
 
-// Contains information to configure route filtering in each direction.
+// Defines BGP route filtering configurations for a RouteController to selectively permit, deny, or modify routing updates exchanged with BGP peers. Filtering policies are evaluated per direction using referenced RouteControllerRouteMap objects configured as inbound (in_route_filters) or outbound (out_route_filters) route filters.
 type RouteControllerBgpRouteFiltering struct {
 	// Possible values are:
 	//
@@ -112060,8 +112361,9 @@ type RouteControllerRouteMap struct {
 	// Intent objects are not directly deleted from the system when a delete is invoked on them. They are marked for deletion and only when all the realized entities for that intent object get deleted, the intent object is deleted. Objects that are marked for deletion are not returned in GET call. One can use the search API to get these objects.
 	MarkedForDelete *bool
 	// Global intent objects cannot be modified locally by the user. However, certain global intent objects can be overridden locally by use of this property. In such cases, the overridden local values take precedence over the globally defined values for the properties.
-	Overridden *bool
-	// Ordered list of route map entries. Route map entries are evaluated in order.
+	Overridden   *bool
+	DefaultEntry *RouteControllerRouteMapDefaultEntry
+	// Ordered list of route map entries. Route map entries are evaluated in order and the action of the first matching entry is applied. The list can be empty only when the default_entry's action is PERMIT. If the default_entry's action is DENY, at least one entry is required.
 	Entries []RouteControllerRouteMapEntry
 }
 
@@ -112080,6 +112382,36 @@ func (s *RouteControllerRouteMap) GetDataValue__() (vapiData_.DataValue, []error
 	return dataVal, nil
 }
 
+// Fallback entry of a RouteController route map, applied when none of the other entries match.
+type RouteControllerRouteMapDefaultEntry struct {
+	// Possible values are:
+	//
+	// * RouteControllerRouteMapDefaultEntry#RouteControllerRouteMapDefaultEntry_ACTION_PERMIT
+	// * RouteControllerRouteMapDefaultEntry#RouteControllerRouteMapDefaultEntry_ACTION_DENY
+	//
+	//  Action to take for routes that match none of the entries. PERMIT action allows the route and applies set. DENY action rejects the route.
+	Action *string
+	Set    *RouteControllerRouteMapEntrySet
+}
+
+const RouteControllerRouteMapDefaultEntry_ACTION_PERMIT = "PERMIT"
+const RouteControllerRouteMapDefaultEntry_ACTION_DENY = "DENY"
+
+func (s *RouteControllerRouteMapDefaultEntry) GetType__() vapiBindings_.BindingType {
+	return RouteControllerRouteMapDefaultEntryBindingType()
+}
+
+func (s *RouteControllerRouteMapDefaultEntry) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for RouteControllerRouteMapDefaultEntry._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
 // A single entry in a RouteController route map. Entries are evaluated in the order they appear in the list. Each entry requires at least one match criterion and an action.
 type RouteControllerRouteMapEntry struct {
 	// Possible values are:
@@ -112087,7 +112419,7 @@ type RouteControllerRouteMapEntry struct {
 	// * RouteControllerRouteMapEntry#RouteControllerRouteMapEntry_ACTION_PERMIT
 	// * RouteControllerRouteMapEntry#RouteControllerRouteMapEntry_ACTION_DENY
 	//
-	//  Action to take for routes matching this entry. PERMIT action allow the route and apply the set clause. DENY action reject the route.
+	//  Action to take for routes matching this entry. PERMIT action allow the route and apply the set clause. DENY action reject the route. This property is mandatory.
 	Action *string
 	// Match criteria for this route map entry.
 	MatchCriteria []RouteControllerMatchCriteria
@@ -112121,7 +112453,7 @@ func (s *RouteControllerRouteMapEntry) GetDataValue__() (vapiData_.DataValue, []
 
 // Contains information to configure route controller route map entry set.
 type RouteControllerRouteMapEntrySet struct {
-	// AS path prepend to influence route selection.
+	// Specifies the set actions to modify BGP route attributes (such as AS path prepending or community assignments) when a route matches the evaluation criteria of a RouteController route map entry.
 	AsPathPrepend *string
 	// Set a list of BGP standard(regular or well-known), large or extended communities for matching routes. Well-known community name, community value in aa:nn (2byte:2byte) format for regular community, community value in aa:bb:nn (4byte:4byte:4byte) format for large community and community value in rt:ASN:NN (rt:2byte:4byte or rt:4byte:2byte) or rt:IP:NN (rt:Ipv4Address:2byte) format for extended community are supported. Multiple communities of each community type are supported.
 	Communities []string
@@ -116320,6 +116652,8 @@ type SegmentPortState struct {
 	// If any address binding discovered on the port is also found on other port on the same segment, then it is included in the duplicate bindings list along with the ID of the port with which it conflicts.
 	DuplicateBindings      []DuplicateAddressBindingEntry
 	ExternalAddressBinding *PolicyVpcLogPortEipBinding
+	// All IP address bindings on the segment port, with the sources that reported each one and attributes that classify it.
+	IpAddressBindings []IpAddressBindingEntry
 	// Possible values are:
 	//
 	// * SegmentPortState#SegmentPortState_REAL_TIME_ETH_CONFIG_STATE_VALID
@@ -118882,8 +119216,9 @@ type ShaEdgeVodap20secMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -118940,8 +119275,9 @@ type ShaEdgeVodap5minMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -118998,8 +119334,9 @@ type ShaEdgeVodapAdvancedMetricsMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119056,8 +119393,9 @@ type ShaEsxDatapathMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119114,8 +119452,9 @@ type ShaEsxHealthMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119172,8 +119511,9 @@ type ShaEsxObsrvAlarmsMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119306,8 +119646,9 @@ type ShaEsxObsrvSegmentStatsFileDumpMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119364,8 +119705,9 @@ type ShaEsxObsrvStatsManagementConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119422,8 +119764,9 @@ type ShaEsxObsrvStatsMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119484,8 +119827,9 @@ type ShaEsxObsrvTnStatsFileDumpMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119544,8 +119888,9 @@ type ShaEsxResourceMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119602,8 +119947,9 @@ type ShaEsxTnMetricsMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119660,8 +120006,9 @@ type ShaEsxTnPnicMetricsMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119718,8 +120065,9 @@ type ShaEsxTnTopologyMetricsMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119776,8 +120124,9 @@ type ShaEsxTnVmknicMetricsMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119834,8 +120183,9 @@ type ShaEsxTnVnicMetricsMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119892,8 +120242,9 @@ type ShaGatewayDnsResolverStatusMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -119950,8 +120301,9 @@ type ShaHardwareUsageMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -120311,8 +120663,9 @@ type ShaMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -120343,6 +120696,7 @@ const ShaMonitorConfig_RESOURCE_TYPE_SHAEDGEVODAPADVANCEDMETRICSMONITORCONFIG = 
 const ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG = "ShaVodapAlarmMonitorConfig"
 const ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG = "ShaGatewayDnsResolverStatusMonitorConfig"
 const ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG = "ShaVnsDpStatsMonitorConfig"
+const ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG = "ShaVpcPrivateLinkStatsMonitorConfig"
 
 func (s *ShaMonitorConfig) GetType__() vapiBindings_.BindingType {
 	return ShaMonitorConfigBindingType()
@@ -121745,8 +122099,9 @@ type ShaUaMetricMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -121803,8 +122158,9 @@ type ShaVnsDpStatsMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -121861,8 +122217,9 @@ type ShaVnsLbStatusMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -121919,8 +122276,9 @@ type ShaVnsNatStatsMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -121975,8 +122333,9 @@ type ShaVodapAlarmMonitorConfig struct {
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
 	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
 	//
-	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
 	ResourceType string
 }
 
@@ -121994,6 +122353,65 @@ func (s *ShaVodapAlarmMonitorConfig) GetDataValue__() (vapiData_.DataValue, []er
 	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
 	if err != nil {
 		vapiLog_.Errorf("Error in ConvertToVapi for ShaVodapAlarmMonitorConfig._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// VPC Private Link statistics monitor configuration
+type ShaVpcPrivateLinkStatsMonitorConfig struct {
+	// The interval (in seconds) for collecting the VPC Private Link endpoint traffic counters from a host format: int64
+	CheckInterval *int64
+	// Flag to enable/disable this monitor
+	Enable *bool
+	// SHA metric category config list
+	MetricCategories []ShaMetricCategoryConfig
+	// Possible values are:
+	//
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAESXOBSRVALARMSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAESXOBSRVSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAESXOBSRVSTATSMANAGEMENTCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAESXOBSRVSEGMENTSTATSFILEDUMPMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAESXOBSRVTNSTATSFILEDUMPMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAUAMETRICMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAHARDWAREUSAGEMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAESXHEALTHMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAESXRESOURCEMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAESXTNMETRICSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAESXTNVNICMETRICSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAESXTNVMKNICMETRICSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAESXTNPNICMETRICSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAESXTNTOPOLOGYMETRICSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAESXDATAPATHMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSNATSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSLBSTATUSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAEDGEVODAP20SECMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAEDGEVODAP5MINMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAEDGEVODAPADVANCEDMETRICSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVODAPALARMMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAGATEWAYDNSRESOLVERSTATUSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVNSDPSTATSMONITORCONFIG
+	// * ShaMonitorConfig#ShaMonitorConfig_RESOURCE_TYPE_SHAVPCPRIVATELINKSTATSMONITORCONFIG
+	//
+	//  The resource type of configuration for monitors. ShaEsxObsrvAlarmsMonitorConfig - The configuration for SHA monitor esx-obsrv-alarms-monitor ShaEsxObsrvStatsMonitorConfig - The configuration for SHA monitor esx-obsrv-stats-monitor ShaEsxObsrvStatsManagementConfig - The configuration for SHA monitor esx-obsrv-stats-management ShaEsxObsrvSegmentStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-segment-stats-file-dump-monitor ShaEsxObsrvTnStatsFileDumpMonitorConfig - The configuration for SHA monitor esx-obsrv-tn-stats-file-dump-monitor ShaUaMetricMonitorConfig - The configuration for SHA monitor ua-metric-monitor ShaHardwareUsageMonitorConfig - The configuration for SHA monitor hardware-usage-monitor ShaEsxHealthMonitorConfig - The configuration for SHA monitor esx-health-monitor ShaEsxResourceMonitorConfig - The configuration for SHA monitor esx-resource-monitor ShaVodapAlarmMonitorConfig - The configuration for SHA monitor vodap-alarm-monitor ShaEsxTnMetricsMonitorConfig - The configuration for SHA monitor esx-tn-metrics-monitor ShaEsxTnVnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vnic-metrics-monitor ShaEsxTnVmknicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-vmknic-metrics-monitor ShaEsxTnPnicMetricsMonitorConfig - The configuration for SHA monitor esx-tn-pnic-metrics-monitor ShaEsxTnTopologyMetricsMonitorConfig - The configuration for SHA monitor esx-tn-topology-metrics-monitor ShaEsxDatapathMonitorConfig - The configuration for SHA monitor esx-datapath-monitor ShaVnsNatStatsMonitorConfig - The configuration for SHA monitor vns-nat-stats-monitor ShaVnsLbStatusMonitorConfig - The configuration for SHA monitor vns-lb-status-monitor ShaEdgeVodap20secMonitorConfig - The configuration for SHA monitor edge-vodap-20sec-monitor ShaEdgeVodap5minMonitorConfig - The configuration for SHA monitor edge-vodap-5min-monitor ShaEdgeVodapAdvancedMetricsMonitorConfig - The configuration for SHA monitor edge-vodap-advanced-metrics-monitor ShaGatewayDnsResolverStatusMonitorConfig - The configuration for SHA monitor gateway-dns-resolver-status-monitor ShaVnsDpStatsMonitorConfig - The configuration for SHA monitor vns-dp-stats-monitor ShaVpcPrivateLinkStatsMonitorConfig - The configuration for SHA monitor vpc-private-link-stats-monitor
+	ResourceType string
+}
+
+// Identifier denoting this class, when it is used in polymorphic context.
+//
+// This value should be assigned to the property which is used to discriminate the actual type used in the polymorphic context.
+const ShaVpcPrivateLinkStatsMonitorConfig__TYPE_IDENTIFIER = "ShaVpcPrivateLinkStatsMonitorConfig"
+
+func (s *ShaVpcPrivateLinkStatsMonitorConfig) GetType__() vapiBindings_.BindingType {
+	return ShaVpcPrivateLinkStatsMonitorConfigBindingType()
+}
+
+func (s *ShaVpcPrivateLinkStatsMonitorConfig) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for ShaVpcPrivateLinkStatsMonitorConfig._GetDataValue method - %s",
 			vapiBindings_.VAPIerrorsToError(err).Error())
 		return nil, err
 	}
@@ -122179,8 +122597,6 @@ type SharedResource struct {
 	MarkedForDelete *bool
 	// Global intent objects cannot be modified locally by the user. However, certain global intent objects can be overridden locally by use of this property. In such cases, the overridden local values take precedence over the globally defined values for the properties.
 	Overridden *bool
-	// An allowlist of policy API type IDs (such as \"SecurityPolicy\" or \"Group\") that are permitted to link to the items listed in 'resource_objects'. This restriction applies uniformly to every single entry in 'resource_objects', regardless of its specific type. It works completely independently from 'with_permission'; while 'with_permission' controls whether a user has read or link access, 'permitted_consumer_types' strictly limits which object types are allowed to build the connection. If this field is empty or left out, the system defaults to unrestricted access, meaning any object type allowed by 'with_permission' can link to these resources.
-	PermittedConsumerTypes []string
 	// Represents the path and other properties of the resource to be shared. The entity represented by this shared resource is shared with all the Orgs or Projects contexts that the Share container references.
 	ResourceObjects []ResourceObject
 	// Read only field. Shows subset (shared-with-me API context) of sharedWith used in Share.
@@ -122549,6 +122965,9 @@ type SiteOffBoardingState struct {
 	// * SiteOffBoardingState#SiteOffBoardingState_STATUS_INITIALIZE_INPROGRESS
 	// * SiteOffBoardingState#SiteOffBoardingState_STATUS_INITIALIZE_FAILED
 	// * SiteOffBoardingState#SiteOffBoardingState_STATUS_INITIALIZE_SUCCESSFUL
+	// * SiteOffBoardingState#SiteOffBoardingState_STATUS_PRECHECK_INPROGRESS
+	// * SiteOffBoardingState#SiteOffBoardingState_STATUS_PRECHECK_FAILED
+	// * SiteOffBoardingState#SiteOffBoardingState_STATUS_PRECHECK_SUCCESSFUL
 	// * SiteOffBoardingState#SiteOffBoardingState_STATUS_CLEANUP_INPROGRESS
 	// * SiteOffBoardingState#SiteOffBoardingState_STATUS_CLEANUP_FAILED
 	// * SiteOffBoardingState#SiteOffBoardingState_STATUS_CLEANUP_SUCCESSFUL
@@ -122567,6 +122986,9 @@ type SiteOffBoardingState struct {
 const SiteOffBoardingState_STATUS_INITIALIZE_INPROGRESS = "INITIALIZE_INPROGRESS"
 const SiteOffBoardingState_STATUS_INITIALIZE_FAILED = "INITIALIZE_FAILED"
 const SiteOffBoardingState_STATUS_INITIALIZE_SUCCESSFUL = "INITIALIZE_SUCCESSFUL"
+const SiteOffBoardingState_STATUS_PRECHECK_INPROGRESS = "PRECHECK_INPROGRESS"
+const SiteOffBoardingState_STATUS_PRECHECK_FAILED = "PRECHECK_FAILED"
+const SiteOffBoardingState_STATUS_PRECHECK_SUCCESSFUL = "PRECHECK_SUCCESSFUL"
 const SiteOffBoardingState_STATUS_CLEANUP_INPROGRESS = "CLEANUP_INPROGRESS"
 const SiteOffBoardingState_STATUS_CLEANUP_FAILED = "CLEANUP_FAILED"
 const SiteOffBoardingState_STATUS_CLEANUP_SUCCESSFUL = "CLEANUP_SUCCESSFUL"
@@ -123300,11 +123722,15 @@ type SpanMember struct {
 	// * SpanMember#SpanMember_MEMBER_TYPE_STANDALONEHOST
 	//
 	//  Member type VcCluster or StandaloneHost
-	MemberType *string
+	MemberType string
 	// vCenter server ip
 	VCenterServerIp *string
 }
 
+// Identifier denoting this class, when it is used in polymorphic context.
+//
+// This value should be assigned to the property which is used to discriminate the actual type used in the polymorphic context.
+const SpanMember__TYPE_IDENTIFIER = "SpanMember"
 const SpanMember_MEMBER_TYPE_VCCLUSTER = "VcCluster"
 const SpanMember_MEMBER_TYPE_STANDALONEHOST = "StandaloneHost"
 
@@ -123347,7 +123773,7 @@ type SpanMembersListResult struct {
 	//  Indicates the networking stack supported by the members of this network span.
 	NetworkStack *string
 	// Network Span Members List Result
-	Results []SpanMember
+	Results []*vapiData_.StructValue
 }
 
 const SpanMembersListResult_NETWORK_STACK_NONE = "NONE"
@@ -123779,6 +124205,45 @@ func (s *StandaloneHostIdfwConfiguration) GetDataValue__() (vapiData_.DataValue,
 	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
 	if err != nil {
 		vapiLog_.Errorf("Error in ConvertToVapi for StandaloneHostIdfwConfiguration._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Standalone Span Member
+type StandaloneSpanMember struct {
+	// Host transport node path
+	HostTransportNodePath *string
+	// Display name of VcCluster or Standalone Host.
+	DisplayName *string
+	// VcCluster or Standalone host external id
+	ExternalId *string
+	// Possible values are:
+	//
+	// * SpanMember#SpanMember_MEMBER_TYPE_VCCLUSTER
+	// * SpanMember#SpanMember_MEMBER_TYPE_STANDALONEHOST
+	//
+	//  Member type VcCluster or StandaloneHost
+	MemberType string
+	// vCenter server ip
+	VCenterServerIp *string
+}
+
+// Identifier denoting this class, when it is used in polymorphic context.
+//
+// This value should be assigned to the property which is used to discriminate the actual type used in the polymorphic context.
+const StandaloneSpanMember__TYPE_IDENTIFIER = "StandaloneSpanMember"
+
+func (s *StandaloneSpanMember) GetType__() vapiBindings_.BindingType {
+	return StandaloneSpanMemberBindingType()
+}
+
+func (s *StandaloneSpanMember) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for StandaloneSpanMember._GetDataValue method - %s",
 			vapiBindings_.VAPIerrorsToError(err).Error())
 		return nil, err
 	}
@@ -126001,6 +126466,192 @@ func (s *SubnetExtraConfig) GetDataValue__() (vapiData_.DataValue, []error) {
 	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
 	if err != nil {
 		vapiLog_.Errorf("Error in ConvertToVapi for SubnetExtraConfig._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Addresses allocated for a VPC subnet port
+type SubnetPortAddressAllocations struct {
+	// One entry per IP address allocated from an IP pool.
+	Ips []SubnetPortIpAllocation
+	Mac *SubnetPortMacAllocation
+}
+
+func (s *SubnetPortAddressAllocations) GetType__() vapiBindings_.BindingType {
+	return SubnetPortAddressAllocationsBindingType()
+}
+
+func (s *SubnetPortAddressAllocations) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for SubnetPortAddressAllocations._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Works together with attachment.allocate_addresses: - MAC_POOL: the MAC address is allocated. ip_configs is optional (MAC-only). If ip_configs is provided, it can not request assignment from IPV4 or IPV6 pool. - IP_POOL: the IP addresses are allocated. ip_configs is required. If mac is not set the MAC address is discovered (IP-only). - BOTH: the MAC address and the IP addresses are allocated. ip_configs is required and must contain at least one IPV4 or IPV6 entry. If mac is not set, any free MAC address is allocated from the MAC pool.
+type SubnetPortAddressAssignment struct {
+	// One entry per IP address to allocate from the subnet's static IP pools. Any number of entries in any mix of IPv4 and IPv6, up to the limit of address bindings per port. A family with no entry is not allocated.
+	IpConfigs []SubnetPortIpConfig
+	Mac       *SubnetPortMacAssignment
+}
+
+func (s *SubnetPortAddressAssignment) GetType__() vapiBindings_.BindingType {
+	return SubnetPortAddressAssignmentBindingType()
+}
+
+func (s *SubnetPortAddressAssignment) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for SubnetPortAddressAssignment._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// IP address allocated for a VPC subnet port
+type SubnetPortIpAllocation struct {
+	// Policy path of the IP allocation.
+	AllocationPath *string
+	// The IP address allocated from the IP pool. format: ip
+	IpAddress *string
+}
+
+func (s *SubnetPortIpAllocation) GetType__() vapiBindings_.BindingType {
+	return SubnetPortIpAllocationBindingType()
+}
+
+func (s *SubnetPortIpAllocation) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for SubnetPortIpAllocation._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// IP address to allocate for a VPC subnet port
+type SubnetPortIpConfig struct {
+	// Reserve this specific IP address from the pool. If it is not set, any free address from the corresponding pool is allocated. The allocation fails if the address is not available. format: ip
+	IpAddress *string
+	// Possible values are:
+	//
+	// * SubnetPortIpConfig#SubnetPortIpConfig_IP_ALLOCATION_TYPE_IPV4
+	// * SubnetPortIpConfig#SubnetPortIpConfig_IP_ALLOCATION_TYPE_IPV6
+	// * SubnetPortIpConfig#SubnetPortIpConfig_IP_ALLOCATION_TYPE_NONE
+	//
+	//  Family of the IP address to allocate from the subnet's static IP pool. NONE indicates the IP is not allocated from static IP pool (e.g. DHCP assigned address)
+	IpAllocationType *string
+}
+
+const SubnetPortIpConfig_IP_ALLOCATION_TYPE_IPV4 = "IPV4"
+const SubnetPortIpConfig_IP_ALLOCATION_TYPE_IPV6 = "IPV6"
+const SubnetPortIpConfig_IP_ALLOCATION_TYPE_NONE = "NONE"
+
+func (s *SubnetPortIpConfig) GetType__() vapiBindings_.BindingType {
+	return SubnetPortIpConfigBindingType()
+}
+
+func (s *SubnetPortIpConfig) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for SubnetPortIpConfig._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// MAC address allocated for a VPC subnet port
+type SubnetPortMacAllocation struct {
+	// The MAC address allocated from the MAC pool. format: mac-address
+	Address *string
+}
+
+func (s *SubnetPortMacAllocation) GetType__() vapiBindings_.BindingType {
+	return SubnetPortMacAllocationBindingType()
+}
+
+func (s *SubnetPortMacAllocation) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for SubnetPortMacAllocation._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// MAC address assignment for a VPC subnet port
+type SubnetPortMacAssignment struct {
+	// With attachment.allocate_addresses MAC_POOL or BOTH: the MAC address to request. It must belong to the NSX MAC pool. With IP_POOL: the MAC address of the port, used as given. format: mac-address
+	Address *string
+}
+
+func (s *SubnetPortMacAssignment) GetType__() vapiBindings_.BindingType {
+	return SubnetPortMacAssignmentBindingType()
+}
+
+func (s *SubnetPortMacAssignment) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for SubnetPortMacAssignment._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Realized state of the VPC subnet port on enforcement point
+type SubnetPortState struct {
+	Attachment *SegmentPortAttachmentState
+	// Contains the list of address bindings for a segment port that were automatically dicovered using various snooping methods like ARP, DHCP etc.
+	DiscoveredBindings []AddressBindingEntry
+	// If any address binding discovered on the port is also found on other port on the same segment, then it is included in the duplicate bindings list along with the ID of the port with which it conflicts.
+	DuplicateBindings      []DuplicateAddressBindingEntry
+	ExternalAddressBinding *PolicyVpcLogPortEipBinding
+	// All IP address bindings on the segment port, with the sources that reported each one and attributes that classify it.
+	IpAddressBindings []IpAddressBindingEntry
+	// Possible values are:
+	//
+	// * SubnetPortState#SubnetPortState_REAL_TIME_ETH_CONFIG_STATE_VALID
+	// * SubnetPortState#SubnetPortState_REAL_TIME_ETH_CONFIG_STATE_INVALID
+	// * SubnetPortState#SubnetPortState_REAL_TIME_ETH_CONFIG_STATE_UNKNOWN
+	//
+	//  Real time ethernet config state on the port. The state is set as VALID if the corresponding Transport node's host switch has vSwitch-RT config set and INVALID if not. If a corresponding Transport node cannot be found then the state is set as UNKNOWN.
+	RealTimeEthConfigState *string
+	// List of segment port bindings that are realized. This list may be populated from the discovered bindings or manual user specified bindings. This binding configuration can be used by features such as firewall, spoof-guard, traceflow etc.
+	RealizedBindings []AddressBindingEntry
+	// Identifiers of the transport nodes where the port is located
+	TransportNodeIds   []string
+	AddressAllocations *SubnetPortAddressAllocations
+}
+
+const SubnetPortState_REAL_TIME_ETH_CONFIG_STATE_VALID = "VALID"
+const SubnetPortState_REAL_TIME_ETH_CONFIG_STATE_INVALID = "INVALID"
+const SubnetPortState_REAL_TIME_ETH_CONFIG_STATE_UNKNOWN = "UNKNOWN"
+
+func (s *SubnetPortState) GetType__() vapiBindings_.BindingType {
+	return SubnetPortStateBindingType()
+}
+
+func (s *SubnetPortState) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for SubnetPortState._GetDataValue method - %s",
 			vapiBindings_.VAPIerrorsToError(err).Error())
 		return nil, err
 	}
@@ -128252,6 +128903,123 @@ func (s *Tier0InterfacePimConfig) GetDataValue__() (vapiData_.DataValue, []error
 	return dataVal, nil
 }
 
+// Tier0 interface state
+type Tier0InterfaceState struct {
+	// Tier0 interface display name.
+	DisplayName *string
+	// Policy paths of every edge node this interface is realized on. DR-owned interfaces typically span the whole edge cluster; SR-owned interfaces are scoped to that SR's own HA membership.
+	EdgePaths []string
+	// Possible values are:
+	//
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_UPLINK
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_DOWNLINK
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_INTERNAL_TRANSIT
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_MULTICAST_TRANSIT_PORT
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_ROUTER_LINK
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_LOOPBACK
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_TIER0_ROUTER_LINK
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_TIER1_ROUTER_LINK
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_IP_TUNNEL_PORT
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_DISTRIBUTED_SERVICE_PORT
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_CENTRALIZED_SERVICE_PORT
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_INTERNAL_ROUTING_PORT
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_EVPN_TRANSIT_PORT
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_RTEP_PORT
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_SHADOW_PORT
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_INTER_VRF_PORT
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_GRE_TUNNEL_PORT
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_DTGW_UPLINK
+	// * Tier0InterfaceState#Tier0InterfaceState_INTERFACE_TYPE_TGW_TRANSIT
+	//
+	//  Tier0 interface type.
+	InterfaceType *string
+	//
+	InterfaceUuid *string
+	// Tier0 interface IP addresses.
+	IpAddresses []string
+	// Tier0 interface MAC addresses. Service-cluster interfaces include the MAC allocated for each transport node. Entries follow edge_paths order; a shared MAC is repeated for each Edge. When placement is unavailable, a shared MAC can appear alone.
+	MacAddresses []string
+	// Possible values are:
+	//
+	// * Tier0InterfaceState#Tier0InterfaceState_ROUTER_COMPONENT_TYPE_DR
+	// * Tier0InterfaceState#Tier0InterfaceState_ROUTER_COMPONENT_TYPE_SR
+	//
+	//  Which logical router component (distributed or service router) this interface is realized on.
+	RouterComponentType *string
+}
+
+const Tier0InterfaceState_INTERFACE_TYPE_UPLINK = "UPLINK"
+const Tier0InterfaceState_INTERFACE_TYPE_DOWNLINK = "DOWNLINK"
+const Tier0InterfaceState_INTERFACE_TYPE_INTERNAL_TRANSIT = "INTERNAL_TRANSIT"
+const Tier0InterfaceState_INTERFACE_TYPE_MULTICAST_TRANSIT_PORT = "MULTICAST_TRANSIT_PORT"
+const Tier0InterfaceState_INTERFACE_TYPE_ROUTER_LINK = "ROUTER_LINK"
+const Tier0InterfaceState_INTERFACE_TYPE_LOOPBACK = "LOOPBACK"
+const Tier0InterfaceState_INTERFACE_TYPE_TIER0_ROUTER_LINK = "TIER0_ROUTER_LINK"
+const Tier0InterfaceState_INTERFACE_TYPE_TIER1_ROUTER_LINK = "TIER1_ROUTER_LINK"
+const Tier0InterfaceState_INTERFACE_TYPE_IP_TUNNEL_PORT = "IP_TUNNEL_PORT"
+const Tier0InterfaceState_INTERFACE_TYPE_DISTRIBUTED_SERVICE_PORT = "DISTRIBUTED_SERVICE_PORT"
+const Tier0InterfaceState_INTERFACE_TYPE_CENTRALIZED_SERVICE_PORT = "CENTRALIZED_SERVICE_PORT"
+const Tier0InterfaceState_INTERFACE_TYPE_INTERNAL_ROUTING_PORT = "INTERNAL_ROUTING_PORT"
+const Tier0InterfaceState_INTERFACE_TYPE_EVPN_TRANSIT_PORT = "EVPN_TRANSIT_PORT"
+const Tier0InterfaceState_INTERFACE_TYPE_RTEP_PORT = "RTEP_PORT"
+const Tier0InterfaceState_INTERFACE_TYPE_SHADOW_PORT = "SHADOW_PORT"
+const Tier0InterfaceState_INTERFACE_TYPE_INTER_VRF_PORT = "INTER_VRF_PORT"
+const Tier0InterfaceState_INTERFACE_TYPE_GRE_TUNNEL_PORT = "GRE_TUNNEL_PORT"
+const Tier0InterfaceState_INTERFACE_TYPE_DTGW_UPLINK = "DTGW_UPLINK"
+const Tier0InterfaceState_INTERFACE_TYPE_TGW_TRANSIT = "TGW_TRANSIT"
+const Tier0InterfaceState_ROUTER_COMPONENT_TYPE_DR = "DR"
+const Tier0InterfaceState_ROUTER_COMPONENT_TYPE_SR = "SR"
+
+func (s *Tier0InterfaceState) GetType__() vapiBindings_.BindingType {
+	return Tier0InterfaceStateBindingType()
+}
+
+func (s *Tier0InterfaceState) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for Tier0InterfaceState._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+type Tier0InterfaceStateListResult struct {
+	// The server will populate this field when returing the resource. Ignored on PUT and POST.
+	Links []ResourceLink
+	// Schema for this resource
+	Schema *string
+	Self   *SelfResourceLink
+	// Opaque cursor to be used for getting next page of records (supplied by current result page)
+	Cursor *string
+	// Count of results found (across all pages), set only on first page format: int64
+	ResultCount *int64
+	// If true, results are sorted in ascending order
+	SortAscending *bool
+	// Field by which records are sorted
+	SortBy *string
+	// Internal UUID of the logical router backing this Tier0 gateway (as shown on the edge node, e.g. via the edge CLI's \"get logical-routers\"). Distinct from the gateway's own policy id.
+	LogicalRouterUuid *string
+	// List of Tier0 interface states.
+	Results []Tier0InterfaceState
+}
+
+func (s *Tier0InterfaceStateListResult) GetType__() vapiBindings_.BindingType {
+	return Tier0InterfaceStateListResultBindingType()
+}
+
+func (s *Tier0InterfaceStateListResult) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for Tier0InterfaceStateListResult._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
 // Paged collection of Tier-0s
 type Tier0ListResult struct {
 	// The server will populate this field when returing the resource. Ignored on PUT and POST.
@@ -129332,6 +130100,123 @@ func (s *Tier1InterfaceListResult) GetDataValue__() (vapiData_.DataValue, []erro
 	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
 	if err != nil {
 		vapiLog_.Errorf("Error in ConvertToVapi for Tier1InterfaceListResult._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Tier1 interface state
+type Tier1InterfaceState struct {
+	// Tier1 interface display name.
+	DisplayName *string
+	// Policy paths of every edge node this interface is realized on. DR-owned interfaces typically span the whole edge cluster; SR-owned interfaces are scoped to that SR's own HA membership.
+	EdgePaths []string
+	// Possible values are:
+	//
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_UPLINK
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_DOWNLINK
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_INTERNAL_TRANSIT
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_MULTICAST_TRANSIT_PORT
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_ROUTER_LINK
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_LOOPBACK
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_TIER0_ROUTER_LINK
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_TIER1_ROUTER_LINK
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_IP_TUNNEL_PORT
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_DISTRIBUTED_SERVICE_PORT
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_CENTRALIZED_SERVICE_PORT
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_INTERNAL_ROUTING_PORT
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_EVPN_TRANSIT_PORT
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_RTEP_PORT
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_SHADOW_PORT
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_INTER_VRF_PORT
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_GRE_TUNNEL_PORT
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_DTGW_UPLINK
+	// * Tier1InterfaceState#Tier1InterfaceState_INTERFACE_TYPE_TGW_TRANSIT
+	//
+	//  Tier1 interface type.
+	InterfaceType *string
+	//
+	InterfaceUuid *string
+	// Tier1 interface IP addresses.
+	IpAddresses []string
+	// Tier1 interface MAC addresses. Service-cluster interfaces include the MAC allocated for each transport node. Entries follow edge_paths order; a shared MAC is repeated for each Edge. When placement is unavailable, a shared MAC can appear alone.
+	MacAddresses []string
+	// Possible values are:
+	//
+	// * Tier1InterfaceState#Tier1InterfaceState_ROUTER_COMPONENT_TYPE_DR
+	// * Tier1InterfaceState#Tier1InterfaceState_ROUTER_COMPONENT_TYPE_SR
+	//
+	//  Which logical router component (distributed or service router) this interface is realized on.
+	RouterComponentType *string
+}
+
+const Tier1InterfaceState_INTERFACE_TYPE_UPLINK = "UPLINK"
+const Tier1InterfaceState_INTERFACE_TYPE_DOWNLINK = "DOWNLINK"
+const Tier1InterfaceState_INTERFACE_TYPE_INTERNAL_TRANSIT = "INTERNAL_TRANSIT"
+const Tier1InterfaceState_INTERFACE_TYPE_MULTICAST_TRANSIT_PORT = "MULTICAST_TRANSIT_PORT"
+const Tier1InterfaceState_INTERFACE_TYPE_ROUTER_LINK = "ROUTER_LINK"
+const Tier1InterfaceState_INTERFACE_TYPE_LOOPBACK = "LOOPBACK"
+const Tier1InterfaceState_INTERFACE_TYPE_TIER0_ROUTER_LINK = "TIER0_ROUTER_LINK"
+const Tier1InterfaceState_INTERFACE_TYPE_TIER1_ROUTER_LINK = "TIER1_ROUTER_LINK"
+const Tier1InterfaceState_INTERFACE_TYPE_IP_TUNNEL_PORT = "IP_TUNNEL_PORT"
+const Tier1InterfaceState_INTERFACE_TYPE_DISTRIBUTED_SERVICE_PORT = "DISTRIBUTED_SERVICE_PORT"
+const Tier1InterfaceState_INTERFACE_TYPE_CENTRALIZED_SERVICE_PORT = "CENTRALIZED_SERVICE_PORT"
+const Tier1InterfaceState_INTERFACE_TYPE_INTERNAL_ROUTING_PORT = "INTERNAL_ROUTING_PORT"
+const Tier1InterfaceState_INTERFACE_TYPE_EVPN_TRANSIT_PORT = "EVPN_TRANSIT_PORT"
+const Tier1InterfaceState_INTERFACE_TYPE_RTEP_PORT = "RTEP_PORT"
+const Tier1InterfaceState_INTERFACE_TYPE_SHADOW_PORT = "SHADOW_PORT"
+const Tier1InterfaceState_INTERFACE_TYPE_INTER_VRF_PORT = "INTER_VRF_PORT"
+const Tier1InterfaceState_INTERFACE_TYPE_GRE_TUNNEL_PORT = "GRE_TUNNEL_PORT"
+const Tier1InterfaceState_INTERFACE_TYPE_DTGW_UPLINK = "DTGW_UPLINK"
+const Tier1InterfaceState_INTERFACE_TYPE_TGW_TRANSIT = "TGW_TRANSIT"
+const Tier1InterfaceState_ROUTER_COMPONENT_TYPE_DR = "DR"
+const Tier1InterfaceState_ROUTER_COMPONENT_TYPE_SR = "SR"
+
+func (s *Tier1InterfaceState) GetType__() vapiBindings_.BindingType {
+	return Tier1InterfaceStateBindingType()
+}
+
+func (s *Tier1InterfaceState) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for Tier1InterfaceState._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+type Tier1InterfaceStateListResult struct {
+	// The server will populate this field when returing the resource. Ignored on PUT and POST.
+	Links []ResourceLink
+	// Schema for this resource
+	Schema *string
+	Self   *SelfResourceLink
+	// Opaque cursor to be used for getting next page of records (supplied by current result page)
+	Cursor *string
+	// Count of results found (across all pages), set only on first page format: int64
+	ResultCount *int64
+	// If true, results are sorted in ascending order
+	SortAscending *bool
+	// Field by which records are sorted
+	SortBy *string
+	// Internal UUID of the logical router backing this Tier1 gateway (as shown on the edge node, e.g. via the edge CLI's \"get logical-routers\"). Distinct from the gateway's own policy id.
+	LogicalRouterUuid *string
+	// List of Tier1 interface states.
+	Results []Tier1InterfaceState
+}
+
+func (s *Tier1InterfaceStateListResult) GetType__() vapiBindings_.BindingType {
+	return Tier1InterfaceStateListResultBindingType()
+}
+
+func (s *Tier1InterfaceStateListResult) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for Tier1InterfaceStateListResult._GetDataValue method - %s",
 			vapiBindings_.VAPIerrorsToError(err).Error())
 		return nil, err
 	}
@@ -134975,8 +135860,8 @@ func (s *TransitGatewayAttachmentStatistics) GetDataValue__() (vapiData_.DataVal
 
 // Status of a transit gateway attachment
 type TransitGatewayAttachmentStatusResult struct {
-	// Policy path of the object
-	Path *string
+	// Time the record that holds the provider auto SNAT status was last updated. Absent when the attachment never had provider auto SNAT. format: int64
+	LastUpdateTimestamp *int64
 	// External IP address allocated for the provider SNAT rule of this attachment. Absent while it is not known.
 	ProviderAutoSnatIp *string
 	// Possible values are:
@@ -135399,6 +136284,303 @@ func (s *TransitGatewayBgpRoutingConfig) GetDataValue__() (vapiData_.DataValue, 
 	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
 	if err != nil {
 		vapiLog_.Errorf("Error in ConvertToVapi for TransitGatewayBgpRoutingConfig._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// A host switch used by the transport node profiles applied within a span
+type TransitGatewayHostSwitch struct {
+	// UUID of the host switch (VDS)
+	HostSwitchId *string
+	// Name of the host switch (VDS) as maintained by NSX: the host switch name in the transport node profile, which is the display name of the VDS in the Compute Manager. For a VDS that is only a SubTNP override of another host switch, the profile has just its id, so the display name of the VDS in the NSX inventory is used. It is not set if the name is not available.
+	HostSwitchName *string
+	// Whether the host switch is the default host switch of the transport node profile
+	IsDefault *bool
+}
+
+func (s *TransitGatewayHostSwitch) GetType__() vapiBindings_.BindingType {
+	return TransitGatewayHostSwitchBindingType()
+}
+
+func (s *TransitGatewayHostSwitch) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for TransitGatewayHostSwitch._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Selects the clusters that are members of one network span.
+type TransitGatewayHostSwitchClusterSpan struct {
+	// Policy path of the network span, for example /infra/network-spans/NS1. When not specified, the default span of the project is used: the default span of the project deployment scope, or the zones of the project if it has no span references.
+	SpanPath *string
+	// Possible values are:
+	//
+	// * TransitGatewayHostSwitchSpan#TransitGatewayHostSwitchSpan_TYPE_CLUSTERBASEDSPAN
+	// * TransitGatewayHostSwitchSpan#TransitGatewayHostSwitchSpan_TYPE_ZONEBASEDSPAN
+	//
+	//  Discriminator that selects how the clusters are chosen, and which of the other span properties apply. ClusterBasedSpan selects the clusters that are members of one network span, given by span_path. ZoneBasedSpan selects the clusters of a list of availability zones (zone_external_ids), or of the zones of the project (use_default_zones). The values match the span types of a transit gateway, so the span of a transit gateway can be used here without conversion, apart from custom_vds_attachments, which is not accepted by this API.
+	Type_ string
+}
+
+// Identifier denoting this class, when it is used in polymorphic context.
+//
+// This value should be assigned to the property which is used to discriminate the actual type used in the polymorphic context.
+const TransitGatewayHostSwitchClusterSpan__TYPE_IDENTIFIER = "TransitGatewayHostSwitchClusterSpan"
+
+func (s *TransitGatewayHostSwitchClusterSpan) GetType__() vapiBindings_.BindingType {
+	return TransitGatewayHostSwitchClusterSpanBindingType()
+}
+
+func (s *TransitGatewayHostSwitchClusterSpan) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for TransitGatewayHostSwitchClusterSpan._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Paginated list of the distinct host switches available in a span
+type TransitGatewayHostSwitchListResult struct {
+	// The server will populate this field when returing the resource. Ignored on PUT and POST.
+	Links []ResourceLink
+	// Schema for this resource
+	Schema *string
+	Self   *SelfResourceLink
+	// Opaque cursor to be used for getting next page of records (supplied by current result page)
+	Cursor *string
+	// Count of results found (across all pages), set only on first page format: int64
+	ResultCount *int64
+	// If true, results are sorted in ascending order
+	SortAscending *bool
+	// Field by which records are sorted
+	SortBy *string
+	// Distinct host switches of the transport node profiles applied within the span
+	Results []TransitGatewayHostSwitch
+}
+
+func (s *TransitGatewayHostSwitchListResult) GetType__() vapiBindings_.BindingType {
+	return TransitGatewayHostSwitchListResultBindingType()
+}
+
+func (s *TransitGatewayHostSwitchListResult) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for TransitGatewayHostSwitchListResult._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Identifies the span whose host switches are retrieved
+type TransitGatewayHostSwitchRetrieveRequest struct {
+	Span *vapiData_.StructValue
+}
+
+func (s *TransitGatewayHostSwitchRetrieveRequest) GetType__() vapiBindings_.BindingType {
+	return TransitGatewayHostSwitchRetrieveRequestBindingType()
+}
+
+func (s *TransitGatewayHostSwitchRetrieveRequest) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for TransitGatewayHostSwitchRetrieveRequest._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Selects the clusters whose host switches are retrieved, in the same ways a transit gateway selects them. This type is specific to this API and independent of the transit gateway span.
+type TransitGatewayHostSwitchSpan struct {
+	// Possible values are:
+	//
+	// * TransitGatewayHostSwitchSpan#TransitGatewayHostSwitchSpan_TYPE_CLUSTERBASEDSPAN
+	// * TransitGatewayHostSwitchSpan#TransitGatewayHostSwitchSpan_TYPE_ZONEBASEDSPAN
+	//
+	//  Discriminator that selects how the clusters are chosen, and which of the other span properties apply. ClusterBasedSpan selects the clusters that are members of one network span, given by span_path. ZoneBasedSpan selects the clusters of a list of availability zones (zone_external_ids), or of the zones of the project (use_default_zones). The values match the span types of a transit gateway, so the span of a transit gateway can be used here without conversion, apart from custom_vds_attachments, which is not accepted by this API.
+	Type_ string
+}
+
+// Identifier denoting this class, when it is used in polymorphic context.
+//
+// This value should be assigned to the property which is used to discriminate the actual type used in the polymorphic context.
+const TransitGatewayHostSwitchSpan__TYPE_IDENTIFIER = "TransitGatewayHostSwitchSpan"
+const TransitGatewayHostSwitchSpan_TYPE_CLUSTERBASEDSPAN = "ClusterBasedSpan"
+const TransitGatewayHostSwitchSpan_TYPE_ZONEBASEDSPAN = "ZoneBasedSpan"
+
+func (s *TransitGatewayHostSwitchSpan) GetType__() vapiBindings_.BindingType {
+	return TransitGatewayHostSwitchSpanBindingType()
+}
+
+func (s *TransitGatewayHostSwitchSpan) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for TransitGatewayHostSwitchSpan._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Selects the clusters of a list of availability zones, or the zones of the project.
+type TransitGatewayHostSwitchZoneSpan struct {
+	// If true, the zones of the project deployment scope are used. Only supported in a project other than the default project. Cannot be combined with zone_external_ids.
+	UseDefaultZones *bool
+	// External IDs of the availability zones, as returned by GET /api/v1/fabric/zones. Cannot be combined with use_default_zones.
+	ZoneExternalIds []string
+	// Possible values are:
+	//
+	// * TransitGatewayHostSwitchSpan#TransitGatewayHostSwitchSpan_TYPE_CLUSTERBASEDSPAN
+	// * TransitGatewayHostSwitchSpan#TransitGatewayHostSwitchSpan_TYPE_ZONEBASEDSPAN
+	//
+	//  Discriminator that selects how the clusters are chosen, and which of the other span properties apply. ClusterBasedSpan selects the clusters that are members of one network span, given by span_path. ZoneBasedSpan selects the clusters of a list of availability zones (zone_external_ids), or of the zones of the project (use_default_zones). The values match the span types of a transit gateway, so the span of a transit gateway can be used here without conversion, apart from custom_vds_attachments, which is not accepted by this API.
+	Type_ string
+}
+
+// Identifier denoting this class, when it is used in polymorphic context.
+//
+// This value should be assigned to the property which is used to discriminate the actual type used in the polymorphic context.
+const TransitGatewayHostSwitchZoneSpan__TYPE_IDENTIFIER = "TransitGatewayHostSwitchZoneSpan"
+
+func (s *TransitGatewayHostSwitchZoneSpan) GetType__() vapiBindings_.BindingType {
+	return TransitGatewayHostSwitchZoneSpanBindingType()
+}
+
+func (s *TransitGatewayHostSwitchZoneSpan) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for TransitGatewayHostSwitchZoneSpan._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Transit gateway interface state
+type TransitGatewayInterfaceState struct {
+	// Transit gateway interface display name.
+	DisplayName *string
+	// Policy paths of every edge node this interface is realized on. DR-owned interfaces typically span the whole edge cluster; SR-owned interfaces are scoped to that SR's own HA membership.
+	EdgePaths []string
+	// Possible values are:
+	//
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_UPLINK
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_DOWNLINK
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_INTERNAL_TRANSIT
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_MULTICAST_TRANSIT_PORT
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_ROUTER_LINK
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_LOOPBACK
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_TIER0_ROUTER_LINK
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_TIER1_ROUTER_LINK
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_IP_TUNNEL_PORT
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_DISTRIBUTED_SERVICE_PORT
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_CENTRALIZED_SERVICE_PORT
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_INTERNAL_ROUTING_PORT
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_EVPN_TRANSIT_PORT
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_RTEP_PORT
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_SHADOW_PORT
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_INTER_VRF_PORT
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_GRE_TUNNEL_PORT
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_DTGW_UPLINK
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_INTERFACE_TYPE_TGW_TRANSIT
+	//
+	//  Transit gateway interface type.
+	InterfaceType *string
+	//
+	InterfaceUuid *string
+	// Transit gateway interface IP addresses.
+	IpAddresses []string
+	// Transit gateway interface MAC addresses. Service-cluster interfaces include the MAC allocated for each transport node. Entries follow edge_paths order; a shared MAC is repeated for each Edge. When placement is unavailable, a shared MAC can appear alone.
+	MacAddresses []string
+	// Possible values are:
+	//
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_ROUTER_COMPONENT_TYPE_DR
+	// * TransitGatewayInterfaceState#TransitGatewayInterfaceState_ROUTER_COMPONENT_TYPE_SR
+	//
+	//  Which logical router component (distributed or service router) this interface is realized on.
+	RouterComponentType *string
+}
+
+const TransitGatewayInterfaceState_INTERFACE_TYPE_UPLINK = "UPLINK"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_DOWNLINK = "DOWNLINK"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_INTERNAL_TRANSIT = "INTERNAL_TRANSIT"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_MULTICAST_TRANSIT_PORT = "MULTICAST_TRANSIT_PORT"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_ROUTER_LINK = "ROUTER_LINK"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_LOOPBACK = "LOOPBACK"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_TIER0_ROUTER_LINK = "TIER0_ROUTER_LINK"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_TIER1_ROUTER_LINK = "TIER1_ROUTER_LINK"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_IP_TUNNEL_PORT = "IP_TUNNEL_PORT"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_DISTRIBUTED_SERVICE_PORT = "DISTRIBUTED_SERVICE_PORT"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_CENTRALIZED_SERVICE_PORT = "CENTRALIZED_SERVICE_PORT"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_INTERNAL_ROUTING_PORT = "INTERNAL_ROUTING_PORT"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_EVPN_TRANSIT_PORT = "EVPN_TRANSIT_PORT"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_RTEP_PORT = "RTEP_PORT"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_SHADOW_PORT = "SHADOW_PORT"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_INTER_VRF_PORT = "INTER_VRF_PORT"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_GRE_TUNNEL_PORT = "GRE_TUNNEL_PORT"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_DTGW_UPLINK = "DTGW_UPLINK"
+const TransitGatewayInterfaceState_INTERFACE_TYPE_TGW_TRANSIT = "TGW_TRANSIT"
+const TransitGatewayInterfaceState_ROUTER_COMPONENT_TYPE_DR = "DR"
+const TransitGatewayInterfaceState_ROUTER_COMPONENT_TYPE_SR = "SR"
+
+func (s *TransitGatewayInterfaceState) GetType__() vapiBindings_.BindingType {
+	return TransitGatewayInterfaceStateBindingType()
+}
+
+func (s *TransitGatewayInterfaceState) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for TransitGatewayInterfaceState._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+type TransitGatewayInterfaceStateListResult struct {
+	// The server will populate this field when returing the resource. Ignored on PUT and POST.
+	Links []ResourceLink
+	// Schema for this resource
+	Schema *string
+	Self   *SelfResourceLink
+	// Opaque cursor to be used for getting next page of records (supplied by current result page)
+	Cursor *string
+	// Count of results found (across all pages), set only on first page format: int64
+	ResultCount *int64
+	// If true, results are sorted in ascending order
+	SortAscending *bool
+	// Field by which records are sorted
+	SortBy *string
+	// Internal UUID of the logical router backing this Transit Gateway (as shown on the edge node, e.g. via the edge CLI's \"get logical-routers\"). Distinct from the gateway's own policy id.
+	LogicalRouterUuid *string
+	// List of Transit gateway interface states.
+	Results []TransitGatewayInterfaceState
+}
+
+func (s *TransitGatewayInterfaceStateListResult) GetType__() vapiBindings_.BindingType {
+	return TransitGatewayInterfaceStateListResultBindingType()
+}
+
+func (s *TransitGatewayInterfaceStateListResult) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for TransitGatewayInterfaceStateListResult._GetDataValue method - %s",
 			vapiBindings_.VAPIerrorsToError(err).Error())
 		return nil, err
 	}
@@ -136023,10 +137205,10 @@ type TransitGatewayState struct {
 	//
 	//  Indicates the networking stack supported by the connected VPCs.
 	NetworkStack *string
-	// Status of the transit gateway on each Edge or Virtual Network Appliance (VNA) node hosting it, including the high availability state of the node. The status of the Virtual Network Service (VNS) nodes hosting the transit gateway services is reported in vns_cluster_status.
+	// Status of the transit gateway on each Edge or Virtual Network Appliance (VNA) node hosting it, including the high availability state of the node. The status of the Virtual Network Service (VNS) nodes hosting the transit gateway services is reported in vns_service_cluster_status.
 	PerNodeStatus []TransitGatewayStateNodeStatus
 	Span          *vapiData_.StructValue
-	// High availability status on each Virtual Network Service (VNS) node hosting the services of the transit gateway, such as DNS service. The services run in an internal service VPC that is not exposed, so the status is reported against the transit gateway. Populated only when such services are placed on a VNS cluster. The per_node_status field continues to report the Edge or VNA nodes only.
+	// High availability status on each Virtual Network Service (VNS) node hosting the services of the transit gateway, such as DNS service. The services run in an internal service VPC that is not exposed, so the status is reported against the transit gateway. Each VNS node also reports the service port configuration and its own parent port in service_ports. Populated only when such services are placed on a VNS cluster. The per_node_status field continues to report the Edge or VNA nodes only.
 	VnsServiceClusterStatus []VnsServiceClusterStatus
 }
 
@@ -139273,6 +140455,45 @@ func (s *ValueConstraintExpression) GetDataValue__() (vapiData_.DataValue, []err
 	return dataVal, nil
 }
 
+// VcCluster Span Member
+type VcClusterSpanMember struct {
+	// Host transport collection path
+	HostTransportCollectionPath *string
+	// Display name of VcCluster or Standalone Host.
+	DisplayName *string
+	// VcCluster or Standalone host external id
+	ExternalId *string
+	// Possible values are:
+	//
+	// * SpanMember#SpanMember_MEMBER_TYPE_VCCLUSTER
+	// * SpanMember#SpanMember_MEMBER_TYPE_STANDALONEHOST
+	//
+	//  Member type VcCluster or StandaloneHost
+	MemberType string
+	// vCenter server ip
+	VCenterServerIp *string
+}
+
+// Identifier denoting this class, when it is used in polymorphic context.
+//
+// This value should be assigned to the property which is used to discriminate the actual type used in the polymorphic context.
+const VcClusterSpanMember__TYPE_IDENTIFIER = "VcClusterSpanMember"
+
+func (s *VcClusterSpanMember) GetType__() vapiBindings_.BindingType {
+	return VcClusterSpanMemberBindingType()
+}
+
+func (s *VcClusterSpanMember) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for VcClusterSpanMember._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
 type Vdl2Counters struct {
 	// Count of ARPs failed to send on uplinks for CCP unaware bindings format: int64
 	ArpProxyReqFailDrops *int64
@@ -141332,7 +142553,7 @@ type VirtualNetworkServiceCluster struct {
 	//
 	//  The form factor of the Virtual Network Service (VNS) nodes in the cluster.
 	NodeFormFactor *string
-	// Number of Virtual Network Service (VNS) nodes to deploy in the cluster. format: int64
+	// Number of Virtual Network Service (VNS) nodes to deploy in the cluster. Must be 1 or a positive even number. format: int64
 	NumberOfNodes *int64
 	// Array of vSphere deployment configurations for the Virtual Network Service (VNS) cluster.
 	VsphereDeploymentConfig []VirtualNetworkServiceDeploymentConfig
@@ -141632,6 +142853,8 @@ type VirtualNetworkServiceNode struct {
 	HostInfo           *ServiceHost
 	// High availability group containing this VNS node. Present only when node is allocated for VPC services.
 	NodeClusterPath *string
+	// Policy path of the other VNS node in this node's HA pair. Omitted for unpaired nodes or when the peer node state is unavailable.
+	PeerNodePath *string
 	// Total time the VNS node has been running. format: int64
 	Uptime *int64
 }
@@ -142045,6 +143268,7 @@ type VmkCompatibilityInfo struct {
 	// * VmkCompatibilityInfo#VmkCompatibilityInfo_INCOMPATIBLE_REASONS_VMK_ON_VSS
 	// * VmkCompatibilityInfo#VmkCompatibilityInfo_INCOMPATIBLE_REASONS_VDS_NOT_USED_IN_HOST_PREP
 	// * VmkCompatibilityInfo#VmkCompatibilityInfo_INCOMPATIBLE_REASONS_HOST_VERSION_UNSUPPORTED
+	// * VmkCompatibilityInfo#VmkCompatibilityInfo_INCOMPATIBLE_REASONS_VMK_ON_NSX_BACKED_DVPG
 	//
 	//  List of reasons why this VMK is incompatible with ESX protection. Empty when status is COMPATIBLE.
 	IncompatibleReasons []string
@@ -142063,6 +143287,7 @@ const VmkCompatibilityInfo_INCOMPATIBLE_REASONS_CUSTOM_TCPIP_STACK = "CUSTOM_TCP
 const VmkCompatibilityInfo_INCOMPATIBLE_REASONS_VMK_ON_VSS = "VMK_ON_VSS"
 const VmkCompatibilityInfo_INCOMPATIBLE_REASONS_VDS_NOT_USED_IN_HOST_PREP = "VDS_NOT_USED_IN_HOST_PREP"
 const VmkCompatibilityInfo_INCOMPATIBLE_REASONS_HOST_VERSION_UNSUPPORTED = "HOST_VERSION_UNSUPPORTED"
+const VmkCompatibilityInfo_INCOMPATIBLE_REASONS_VMK_ON_NSX_BACKED_DVPG = "VMK_ON_NSX_BACKED_DVPG"
 const VmkCompatibilityInfo_STATUS_COMPATIBLE = "COMPATIBLE"
 const VmkCompatibilityInfo_STATUS_INCOMPATIBLE = "INCOMPATIBLE"
 
@@ -142250,7 +143475,7 @@ func (s *VniPoolConfigListResult) GetDataValue__() (vapiData_.DataValue, []error
 	return dataVal, nil
 }
 
-// Errors associated with unavailable VNS node statistics. Each entry identifies the node, error code, and error details. For example: { \"node_path\": \"/infra/sites/default/enforcement-points/default/virtual-network-service-clusters/vns-cluster-2/state/nodes/vns-node-2\", \"code\": \"STATISTICS_UNAVAILABLE\", \"details\": \"No cached statistics report is available for this node.\" } The error code above is illustrative. Metrics that require the unavailable data are omitted from the response.
+// Errors associated with unavailable VNS node statistics. Each entry identifies the node, error code, and error details. For example: { \"node_path\": \"/infra/sites/default/enforcement-points/default/virtual-network-service-clusters/vns-cluster-2/state/nodes/vns-node-2\", \"code\": \"510001\", \"details\": \"No cached statistics report is available for this node.\" } Code 510001 indicates that statistics are not available. Metrics that require the unavailable data are omitted from the response.
 type VnsErrorDetail struct {
 	// Statistics collection error code.
 	Code *string
@@ -142281,16 +143506,22 @@ type VnsNodeStatus struct {
 	//
 	// * VnsNodeStatus#VnsNodeStatus_HIGH_AVAILABILITY_STATUS_ACTIVE
 	// * VnsNodeStatus#VnsNodeStatus_HIGH_AVAILABILITY_STATUS_STANDBY
+	// * VnsNodeStatus#VnsNodeStatus_HIGH_AVAILABILITY_STATUS_SYNC
+	// * VnsNodeStatus#VnsNodeStatus_HIGH_AVAILABILITY_STATUS_DOWN
 	// * VnsNodeStatus#VnsNodeStatus_HIGH_AVAILABILITY_STATUS_UNKNOWN
 	//
 	//  Current high availability status reported by this VNS node for the service cluster. UNKNOWN is returned when the node has not reported a recent status.
 	HighAvailabilityStatus *string
+	// Service ports configured for this VNS node when it hosts VPC services.
+	ServicePorts []VnsServicePort
 	// Policy path of the Virtual Network Service node state that hosts the gateway service.
 	VnsNodePath *string
 }
 
 const VnsNodeStatus_HIGH_AVAILABILITY_STATUS_ACTIVE = "ACTIVE"
 const VnsNodeStatus_HIGH_AVAILABILITY_STATUS_STANDBY = "STANDBY"
+const VnsNodeStatus_HIGH_AVAILABILITY_STATUS_SYNC = "SYNC"
+const VnsNodeStatus_HIGH_AVAILABILITY_STATUS_DOWN = "DOWN"
 const VnsNodeStatus_HIGH_AVAILABILITY_STATUS_UNKNOWN = "UNKNOWN"
 
 func (s *VnsNodeStatus) GetType__() vapiBindings_.BindingType {
@@ -142350,6 +143581,33 @@ func (s *VnsServiceClusterStatus) GetDataValue__() (vapiData_.DataValue, []error
 	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
 	if err != nil {
 		vapiLog_.Errorf("Error in ConvertToVapi for VnsServiceClusterStatus._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// VPC VNS service port
+type VnsServicePort struct {
+	// VLAN ID allocated to the VPC VNS service port.
+	ChildPortVlan *string
+	// Identifier of this VNS node's parent logical port.
+	ParentPortId *string
+	// Identifier of the VPC VNS service port configuration.
+	PortId *string
+	// IPv4 and IPv6 addresses of the VPC VNS service port in CIDR notation, when configured.
+	PortIps []string
+}
+
+func (s *VnsServicePort) GetType__() vapiBindings_.BindingType {
+	return VnsServicePortBindingType()
+}
+
+func (s *VnsServicePort) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for VnsServicePort._GetDataValue method - %s",
 			vapiBindings_.VAPIerrorsToError(err).Error())
 		return nil, err
 	}
@@ -143443,7 +144701,7 @@ func (s *VpcEndpointStatistics) GetDataValue__() (vapiData_.DataValue, []error) 
 	return dataVal, nil
 }
 
-// Base statistics structure for VPC Private Link endpoints including timestamp and common traffic counters.
+// Provides aggregated traffic counters for a VPC Private Link client or service endpoint. Service endpoint totals include traffic from its connected clients. Totals can be incomplete during collection and can decrease when counters reset. - <b>Last update timestamp</b> indicates when the latest traffic data was reported. - <b>Receive counters (Rx)</b> include bytes received, packets received, and receive drops. A client endpoint receives replies from the service. A service endpoint receives requests from its clients. - <b>Transmit counters (Tx)</b> include bytes sent, packets sent, and transmit drops. A client endpoint sends requests to the service. A service endpoint sends replies to its clients. Drop counters cover Private Link failures when translating traffic or matching a reply to its client.
 type VpcEndpointStatisticsBase struct {
 	// Timestamp when the statistics data was last updated by the system. format: int64
 	LastUpdateTimestamp *int64
@@ -143571,6 +144829,123 @@ func (s *VpcIntentRealizationStatus) GetDataValue__() (vapiData_.DataValue, []er
 	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
 	if err != nil {
 		vapiLog_.Errorf("Error in ConvertToVapi for VpcIntentRealizationStatus._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// VPC interface state
+type VpcInterfaceState struct {
+	// VPC interface display name.
+	DisplayName *string
+	// Policy paths of every edge node this interface is realized on. DR-owned interfaces typically span the whole edge cluster; SR-owned interfaces are scoped to that SR's own HA membership.
+	EdgePaths []string
+	// Possible values are:
+	//
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_UPLINK
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_DOWNLINK
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_INTERNAL_TRANSIT
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_MULTICAST_TRANSIT_PORT
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_ROUTER_LINK
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_LOOPBACK
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_TIER0_ROUTER_LINK
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_TIER1_ROUTER_LINK
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_IP_TUNNEL_PORT
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_DISTRIBUTED_SERVICE_PORT
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_CENTRALIZED_SERVICE_PORT
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_INTERNAL_ROUTING_PORT
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_EVPN_TRANSIT_PORT
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_RTEP_PORT
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_SHADOW_PORT
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_INTER_VRF_PORT
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_GRE_TUNNEL_PORT
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_DTGW_UPLINK
+	// * VpcInterfaceState#VpcInterfaceState_INTERFACE_TYPE_TGW_TRANSIT
+	//
+	//  VPC interface type.
+	InterfaceType *string
+	//
+	InterfaceUuid *string
+	// VPC interface IP addresses.
+	IpAddresses []string
+	// VPC interface MAC addresses. Service-cluster interfaces include the MAC allocated for each transport node. Entries follow edge_paths order; a shared MAC is repeated for each Edge. When placement is unavailable, a shared MAC can appear alone.
+	MacAddresses []string
+	// Possible values are:
+	//
+	// * VpcInterfaceState#VpcInterfaceState_ROUTER_COMPONENT_TYPE_DR
+	// * VpcInterfaceState#VpcInterfaceState_ROUTER_COMPONENT_TYPE_SR
+	//
+	//  Which logical router component (distributed or service router) this interface is realized on.
+	RouterComponentType *string
+}
+
+const VpcInterfaceState_INTERFACE_TYPE_UPLINK = "UPLINK"
+const VpcInterfaceState_INTERFACE_TYPE_DOWNLINK = "DOWNLINK"
+const VpcInterfaceState_INTERFACE_TYPE_INTERNAL_TRANSIT = "INTERNAL_TRANSIT"
+const VpcInterfaceState_INTERFACE_TYPE_MULTICAST_TRANSIT_PORT = "MULTICAST_TRANSIT_PORT"
+const VpcInterfaceState_INTERFACE_TYPE_ROUTER_LINK = "ROUTER_LINK"
+const VpcInterfaceState_INTERFACE_TYPE_LOOPBACK = "LOOPBACK"
+const VpcInterfaceState_INTERFACE_TYPE_TIER0_ROUTER_LINK = "TIER0_ROUTER_LINK"
+const VpcInterfaceState_INTERFACE_TYPE_TIER1_ROUTER_LINK = "TIER1_ROUTER_LINK"
+const VpcInterfaceState_INTERFACE_TYPE_IP_TUNNEL_PORT = "IP_TUNNEL_PORT"
+const VpcInterfaceState_INTERFACE_TYPE_DISTRIBUTED_SERVICE_PORT = "DISTRIBUTED_SERVICE_PORT"
+const VpcInterfaceState_INTERFACE_TYPE_CENTRALIZED_SERVICE_PORT = "CENTRALIZED_SERVICE_PORT"
+const VpcInterfaceState_INTERFACE_TYPE_INTERNAL_ROUTING_PORT = "INTERNAL_ROUTING_PORT"
+const VpcInterfaceState_INTERFACE_TYPE_EVPN_TRANSIT_PORT = "EVPN_TRANSIT_PORT"
+const VpcInterfaceState_INTERFACE_TYPE_RTEP_PORT = "RTEP_PORT"
+const VpcInterfaceState_INTERFACE_TYPE_SHADOW_PORT = "SHADOW_PORT"
+const VpcInterfaceState_INTERFACE_TYPE_INTER_VRF_PORT = "INTER_VRF_PORT"
+const VpcInterfaceState_INTERFACE_TYPE_GRE_TUNNEL_PORT = "GRE_TUNNEL_PORT"
+const VpcInterfaceState_INTERFACE_TYPE_DTGW_UPLINK = "DTGW_UPLINK"
+const VpcInterfaceState_INTERFACE_TYPE_TGW_TRANSIT = "TGW_TRANSIT"
+const VpcInterfaceState_ROUTER_COMPONENT_TYPE_DR = "DR"
+const VpcInterfaceState_ROUTER_COMPONENT_TYPE_SR = "SR"
+
+func (s *VpcInterfaceState) GetType__() vapiBindings_.BindingType {
+	return VpcInterfaceStateBindingType()
+}
+
+func (s *VpcInterfaceState) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for VpcInterfaceState._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+type VpcInterfaceStateListResult struct {
+	// The server will populate this field when returing the resource. Ignored on PUT and POST.
+	Links []ResourceLink
+	// Schema for this resource
+	Schema *string
+	Self   *SelfResourceLink
+	// Opaque cursor to be used for getting next page of records (supplied by current result page)
+	Cursor *string
+	// Count of results found (across all pages), set only on first page format: int64
+	ResultCount *int64
+	// If true, results are sorted in ascending order
+	SortAscending *bool
+	// Field by which records are sorted
+	SortBy *string
+	// Internal UUID of the logical router backing this VPC (as shown on the edge node, e.g. via the edge CLI's \"get logical-routers\"). Distinct from the gateway's own policy id.
+	LogicalRouterUuid *string
+	// List of VPC interface states.
+	Results []VpcInterfaceState
+}
+
+func (s *VpcInterfaceStateListResult) GetType__() vapiBindings_.BindingType {
+	return VpcInterfaceStateListResultBindingType()
+}
+
+func (s *VpcInterfaceStateListResult) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for VpcInterfaceStateListResult._GetDataValue method - %s",
 			vapiBindings_.VAPIerrorsToError(err).Error())
 		return nil, err
 	}
@@ -143750,6 +145125,10 @@ func (s *VpcIpAddressAllocationListResult) GetDataValue__() (vapiData_.DataValue
 
 // Status of a VPC IP address allocation. On a Local Manager the allocation is synchronous, hence ip_allocation_status is always SUCCESS. On a Federated Network Service (FNS) the allocation is deferred to the Local Manager and ip_allocation_status tracks the asynchronous lifecycle.
 type VpcIpAddressAllocationStatus struct {
+	// IP address, CIDR or range that was allocated. Present only when ip_allocation_status is SUCCESS. format: address-or-block-or-range
+	AllocationIps *string
+	// Reason of the allocation failure. Present only when ip_allocation_status is ERROR.
+	ErrorMessage *string
 	// Possible values are:
 	//
 	// * VpcIpAddressAllocationStatus#VpcIpAddressAllocationStatus_IP_ALLOCATION_STATUS_IN_PROGRESS
@@ -143758,6 +145137,8 @@ type VpcIpAddressAllocationStatus struct {
 	//
 	//  Tracks the IP allocation lifecycle. IN_PROGRESS - intent accepted, awaiting IP allocation on the Local Manager. SUCCESS - IP allocation succeeded. ERROR - IP allocation failed on the Local Manager.
 	IpAllocationStatus *string
+	// Time in milliseconds since epoch when the Local Manager last updated the allocation status. format: int64
+	LastUpdateTime *int64
 }
 
 const VpcIpAddressAllocationStatus_IP_ALLOCATION_STATUS_IN_PROGRESS = "IN_PROGRESS"
@@ -143773,6 +145154,90 @@ func (s *VpcIpAddressAllocationStatus) GetDataValue__() (vapiData_.DataValue, []
 	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
 	if err != nil {
 		vapiLog_.Errorf("Error in ConvertToVapi for VpcIpAddressAllocationStatus._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Allocation status of one VPC IP address allocation, as returned in a list of statuses.
+type VpcIpAddressAllocationStatusEntry struct {
+	// IP address, CIDR or range that was allocated. Present only when ip_allocation_status is SUCCESS. format: address-or-block-or-range
+	AllocationIps *string
+	// Reason of the allocation failure. Present only when ip_allocation_status is ERROR.
+	ErrorMessage *string
+	// Possible values are:
+	//
+	// * VpcIpAddressAllocationStatusEntry#VpcIpAddressAllocationStatusEntry_IP_ALLOCATION_STATUS_IN_PROGRESS
+	// * VpcIpAddressAllocationStatusEntry#VpcIpAddressAllocationStatusEntry_IP_ALLOCATION_STATUS_SUCCESS
+	// * VpcIpAddressAllocationStatusEntry#VpcIpAddressAllocationStatusEntry_IP_ALLOCATION_STATUS_ERROR
+	//
+	//  Tracks the IP allocation lifecycle. IN_PROGRESS - intent accepted, awaiting IP allocation on the Local Manager. SUCCESS - IP allocation succeeded. ERROR - IP allocation failed on the Local Manager.
+	IpAllocationStatus *string
+	// Time in milliseconds since epoch when the Local Manager last updated the allocation status. format: int64
+	LastUpdateTime *int64
+	// Policy path of the VpcIpAddressAllocation this status belongs to.
+	AllocationPath *string
+	// Possible values are:
+	//
+	// * VpcIpAddressAllocationStatusEntry#VpcIpAddressAllocationStatusEntry_IP_ADDRESS_TYPE_IPV4
+	// * VpcIpAddressAllocationStatusEntry#VpcIpAddressAllocationStatusEntry_IP_ADDRESS_TYPE_IPV6
+	//
+	//  Address family of the allocation.
+	IpAddressType *string
+	// Policy path of the IP block the IP was allocated from.
+	IpBlock *string
+}
+
+const VpcIpAddressAllocationStatusEntry_IP_ALLOCATION_STATUS_IN_PROGRESS = "IN_PROGRESS"
+const VpcIpAddressAllocationStatusEntry_IP_ALLOCATION_STATUS_SUCCESS = "SUCCESS"
+const VpcIpAddressAllocationStatusEntry_IP_ALLOCATION_STATUS_ERROR = "ERROR"
+const VpcIpAddressAllocationStatusEntry_IP_ADDRESS_TYPE_IPV4 = "IPV4"
+const VpcIpAddressAllocationStatusEntry_IP_ADDRESS_TYPE_IPV6 = "IPV6"
+
+func (s *VpcIpAddressAllocationStatusEntry) GetType__() vapiBindings_.BindingType {
+	return VpcIpAddressAllocationStatusEntryBindingType()
+}
+
+func (s *VpcIpAddressAllocationStatusEntry) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for VpcIpAddressAllocationStatusEntry._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// List of VPC IP address allocation statuses
+type VpcIpAddressAllocationStatusListResult struct {
+	// The server will populate this field when returing the resource. Ignored on PUT and POST.
+	Links []ResourceLink
+	// Schema for this resource
+	Schema *string
+	Self   *SelfResourceLink
+	// Opaque cursor to be used for getting next page of records (supplied by current result page)
+	Cursor *string
+	// Count of results found (across all pages), set only on first page format: int64
+	ResultCount *int64
+	// If true, results are sorted in ascending order
+	SortAscending *bool
+	// Field by which records are sorted
+	SortBy *string
+	// List of VpcIpAddressAllocationStatusEntry
+	Results []VpcIpAddressAllocationStatusEntry
+}
+
+func (s *VpcIpAddressAllocationStatusListResult) GetType__() vapiBindings_.BindingType {
+	return VpcIpAddressAllocationStatusListResultBindingType()
+}
+
+func (s *VpcIpAddressAllocationStatusListResult) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for VpcIpAddressAllocationStatusListResult._GetDataValue method - %s",
 			vapiBindings_.VAPIerrorsToError(err).Error())
 		return nil, err
 	}
@@ -144542,7 +146007,7 @@ type VpcState struct {
 	//
 	//  Indicates the networking stack supported by the VPC.
 	NetworkStack *string
-	// Status of the VPC on each Edge or Virtual Network Appliance (VNA) node hosting it, including the high availability state of the node. The status of the Virtual Network Service (VNS) nodes hosting the VPC services is reported in vns_cluster_status.
+	// Status of the VPC on each Edge or Virtual Network Appliance (VNA) node hosting it, including the high availability state of the node. The status of the Virtual Network Service (VNS) nodes hosting the VPC services is reported in vns_service_cluster_status.
 	PerNodeStatus []VpcStateNodeStatus
 	Span          *vapiData_.StructValue
 	// High availability status of the VPC on each Virtual Network Service (VNS) node hosting it, grouped by service cluster. Populated only for a VPC whose services are placed on a VNS cluster. The per_node_status field continues to report the Edge or VNA nodes only.
@@ -145396,7 +146861,8 @@ type VpcSubnetPort struct {
 	// This field will refer to the source site on which the segment port is discovered. This field is populated by GM, when it receives corresponding notification from LM.
 	SourceSiteId *string
 	// This is an experimental field. The TOFU workflow will be triggered upon modification of this value to a different non-zero positive value. format: int64
-	TofuVersion *int64
+	TofuVersion       *int64
+	AddressAssignment *SubnetPortAddressAssignment
 	// Hostname used when auto-creating DNS records for the port's IP when the IP is allocated from a block bound to a DnsAutoRecordConfig. If absent or empty, the VM display name is used as a fallback. Trailing dot notation is not allowed. Only lowercase characters allowed. format: lowercase
 	DnsHostname            *string
 	ExternalAddressBinding *ExternalAddressBinding
@@ -146862,6 +148328,15 @@ func ALBControllerCloudCreationRequestBindingType() vapiBindings_.BindingType {
 	fieldNameMap["vpc_mode"] = "VpcMode"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.ALB_controller_cloud_creation_request", fields, reflect.TypeOf(ALBControllerCloudCreationRequest{}), fieldNameMap, validators)
+}
+
+func ALBControllerCloudExistsResultBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["cloud_exists"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["cloud_exists"] = "CloudExists"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.ALB_controller_cloud_exists_result", fields, reflect.TypeOf(ALBControllerCloudExistsResult{}), fieldNameMap, validators)
 }
 
 func ALBControllerClusterInfoBindingType() vapiBindings_.BindingType {
@@ -149116,6 +150591,8 @@ func ArpSnoopingConfigBindingType() vapiBindings_.BindingType {
 	fieldNameMap := make(map[string]string)
 	fields["arp_binding_limit"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
 	fieldNameMap["arp_binding_limit"] = "ArpBindingLimit"
+	fields["arp_probe"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["arp_probe"] = "ArpProbe"
 	fields["arp_snooping_enabled"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
 	fieldNameMap["arp_snooping_enabled"] = "ArpSnoopingEnabled"
 	var validators = []vapiBindings_.Validator{}
@@ -167238,6 +168715,8 @@ func ClusterCompatibilityInfoBindingType() vapiBindings_.BindingType {
 	fieldNameMap["cluster_id"] = "ClusterId"
 	fields["status"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["status"] = "Status"
+	fields["unavailable_reason"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["unavailable_reason"] = "UnavailableReason"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.cluster_compatibility_info", fields, reflect.TypeOf(ClusterCompatibilityInfo{}), fieldNameMap, validators)
 }
@@ -167330,6 +168809,8 @@ func ClusterControlPlaneBindingType() vapiBindings_.BindingType {
 	fieldNameMap["node_id"] = "NodeId"
 	fields["node_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["node_type"] = "NodeType"
+	fields["scope_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["scope_path"] = "ScopePath"
 	fields["vhc_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["vhc_path"] = "VhcPath"
 	var validators = []vapiBindings_.Validator{}
@@ -173184,6 +174665,8 @@ func DistributedVxlanConnectionBindingType() vapiBindings_.BindingType {
 	fieldNameMap["overridden"] = "Overridden"
 	fields["policy_span_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["policy_span_path"] = "PolicySpanPath"
+	fields["allow_external_blocks"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["allow_external_blocks"] = "AllowExternalBlocks"
 	fields["connectivity_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["connectivity_type"] = "ConnectivityType"
 	fields["direct_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
@@ -174574,6 +176057,43 @@ func DuplicateIPDetectionOptionsBindingType() vapiBindings_.BindingType {
 	fieldNameMap["duplicate_ip_detection_enabled"] = "DuplicateIpDetectionEnabled"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.duplicate_IP_detection_options", fields, reflect.TypeOf(DuplicateIPDetectionOptions{}), fieldNameMap, validators)
+}
+
+func DvcGatewayAddressReservationBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["gateway_address"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["gateway_address"] = "GatewayAddress"
+	fields["reserved_ips"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(DvcReservedIpBindingType), reflect.TypeOf([]DvcReservedIp{})))
+	fieldNameMap["reserved_ips"] = "ReservedIps"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.dvc_gateway_address_reservation", fields, reflect.TypeOf(DvcGatewayAddressReservation{}), fieldNameMap, validators)
+}
+
+func DvcReservedIpBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["ip_address"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["ip_address"] = "IpAddress"
+	fields["ip_block_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["ip_block_path"] = "IpBlockPath"
+	fields["state"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["state"] = "State"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.dvc_reserved_ip", fields, reflect.TypeOf(DvcReservedIp{}), fieldNameMap, validators)
+}
+
+func DvcStatusBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["gateway_reservations"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(DvcGatewayAddressReservationBindingType), reflect.TypeOf([]DvcGatewayAddressReservation{})))
+	fieldNameMap["gateway_reservations"] = "GatewayReservations"
+	fields["pending_releases"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(DvcReservedIpBindingType), reflect.TypeOf([]DvcReservedIp{})))
+	fieldNameMap["pending_releases"] = "PendingReleases"
+	fields["realization_entities"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(RealizationEntityBindingType), reflect.TypeOf([]RealizationEntity{})))
+	fieldNameMap["realization_entities"] = "RealizationEntities"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.dvc_status", fields, reflect.TypeOf(DvcStatus{}), fieldNameMap, validators)
 }
 
 func DvcVnsCompatibilityRequestBindingType() vapiBindings_.BindingType {
@@ -180375,6 +181895,15 @@ func GlobalRestoreStatusBindingType() vapiBindings_.BindingType {
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.global_restore_status", fields, reflect.TypeOf(GlobalRestoreStatus{}), fieldNameMap, validators)
 }
 
+func GmCertificateBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["certificate"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["certificate"] = "Certificate"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.gm_certificate", fields, reflect.TypeOf(GmCertificate{}), fieldNameMap, validators)
+}
+
 func GmFederationSiteConfigBindingType() vapiBindings_.BindingType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
@@ -180432,15 +181961,6 @@ func GmRtepConfigBindingType() vapiBindings_.BindingType {
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.gm_rtep_config", fields, reflect.TypeOf(GmRtepConfig{}), fieldNameMap, validators)
 }
 
-func GmThumbprintBindingType() vapiBindings_.BindingType {
-	fields := make(map[string]vapiBindings_.BindingType)
-	fieldNameMap := make(map[string]string)
-	fields["thumbprint"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	fieldNameMap["thumbprint"] = "Thumbprint"
-	var validators = []vapiBindings_.Validator{}
-	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.gm_thumbprint", fields, reflect.TypeOf(GmThumbprint{}), fieldNameMap, validators)
-}
-
 func GmVmInfoBindingType() vapiBindings_.BindingType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
@@ -180448,8 +181968,6 @@ func GmVmInfoBindingType() vapiBindings_.BindingType {
 	fieldNameMap["gm_ip"] = "GmIp"
 	fields["gm_username"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["gm_username"] = "GmUsername"
-	fields["thumbprint"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	fieldNameMap["thumbprint"] = "Thumbprint"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.gm_vm_info", fields, reflect.TypeOf(GmVmInfo{}), fieldNameMap, validators)
 }
@@ -180457,6 +181975,8 @@ func GmVmInfoBindingType() vapiBindings_.BindingType {
 func GmVmInfoWithPasswordBindingType() vapiBindings_.BindingType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
+	fields["certificate"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["certificate"] = "Certificate"
 	fields["gm_ip"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["gm_ip"] = "GmIp"
 	fields["gm_password"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
@@ -182323,6 +183843,8 @@ func IPDiscoveryProfileBindingType() vapiBindings_.BindingType {
 	fieldNameMap["marked_for_delete"] = "MarkedForDelete"
 	fields["overridden"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
 	fieldNameMap["overridden"] = "Overridden"
+	fields["arp_nd_binding_idle_timeout"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["arp_nd_binding_idle_timeout"] = "ArpNdBindingIdleTimeout"
 	fields["arp_nd_binding_timeout"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
 	fieldNameMap["arp_nd_binding_timeout"] = "ArpNdBindingTimeout"
 	fields["duplicate_ip_detection"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(DuplicateIPDetectionOptionsBindingType))
@@ -185544,29 +187066,6 @@ func IdsContainerClusterFlowDetailsBindingType() vapiBindings_.BindingType {
 	fieldNameMap["source_service_name"] = "SourceServiceName"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.ids_container_cluster_flow_details", fields, reflect.TypeOf(IdsContainerClusterFlowDetails{}), fieldNameMap, validators)
-}
-
-func IdsContainerListBindingType() vapiBindings_.BindingType {
-	fields := make(map[string]vapiBindings_.BindingType)
-	fieldNameMap := make(map[string]string)
-	fields["_links"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(ResourceLinkBindingType), reflect.TypeOf([]ResourceLink{})))
-	fieldNameMap["_links"] = "Links"
-	fields["_schema"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	fieldNameMap["_schema"] = "Schema"
-	fields["_self"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(SelfResourceLinkBindingType))
-	fieldNameMap["_self"] = "Self"
-	fields["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	fieldNameMap["cursor"] = "Cursor"
-	fields["result_count"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
-	fieldNameMap["result_count"] = "ResultCount"
-	fields["sort_ascending"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
-	fieldNameMap["sort_ascending"] = "SortAscending"
-	fields["sort_by"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	fieldNameMap["sort_by"] = "SortBy"
-	fields["results"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
-	fieldNameMap["results"] = "Results"
-	var validators = []vapiBindings_.Validator{}
-	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.ids_container_list", fields, reflect.TypeOf(IdsContainerList{}), fieldNameMap, validators)
 }
 
 func IdsCustomSignatureBindingType() vapiBindings_.BindingType {
@@ -189202,6 +190701,38 @@ func IpAddressAllocationListResultBindingType() vapiBindings_.BindingType {
 	fieldNameMap["results"] = "Results"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.ip_address_allocation_list_result", fields, reflect.TypeOf(IpAddressAllocationListResult{}), fieldNameMap, validators)
+}
+
+func IpAddressBindingEntryBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["arp_nd_binding_idle_start_timestamp"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["arp_nd_binding_idle_start_timestamp"] = "ArpNdBindingIdleStartTimestamp"
+	fields["binding_attributes"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["binding_attributes"] = "BindingAttributes"
+	fields["binding_sources"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(IpAddressBindingSourceBindingType), reflect.TypeOf([]IpAddressBindingSource{})))
+	fieldNameMap["binding_sources"] = "BindingSources"
+	fields["conflicting_port_paths"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["conflicting_port_paths"] = "ConflictingPortPaths"
+	fields["ip_address"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["ip_address"] = "IpAddress"
+	fields["mac_address"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["mac_address"] = "MacAddress"
+	fields["vlan"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["vlan"] = "Vlan"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.ip_address_binding_entry", fields, reflect.TypeOf(IpAddressBindingEntry{}), fieldNameMap, validators)
+}
+
+func IpAddressBindingSourceBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["discovery_timestamp"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["discovery_timestamp"] = "DiscoveryTimestamp"
+	fields["type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["type"] = "Type_"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.ip_address_binding_source", fields, reflect.TypeOf(IpAddressBindingSource{}), fieldNameMap, validators)
 }
 
 func IpAddressBlockBindingType() vapiBindings_.BindingType {
@@ -198945,6 +200476,8 @@ func NatStatisticsPerTransportNodeBindingType() vapiBindings_.BindingType {
 func NdSnoopingConfigBindingType() vapiBindings_.BindingType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
+	fields["nd_probe"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["nd_probe"] = "NdProbe"
 	fields["nd_snooping_enabled"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
 	fieldNameMap["nd_snooping_enabled"] = "NdSnoopingEnabled"
 	fields["nd_snooping_limit"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
@@ -199626,6 +201159,8 @@ func NodeInterfacePropertiesBindingType() vapiBindings_.BindingType {
 	fieldNameMap["interface_type"] = "InterfaceType"
 	fields["interface_uuid"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["interface_uuid"] = "InterfaceUuid"
+	fields["is_nsx_backed_dvpg"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["is_nsx_backed_dvpg"] = "IsNsxBackedDvpg"
 	fields["key"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["key"] = "Key"
 	fields["link_status"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
@@ -207108,8 +208643,6 @@ func PolicyFirewallSessionTimerProfileBindingType() vapiBindings_.BindingType {
 	fieldNameMap["marked_for_delete"] = "MarkedForDelete"
 	fields["overridden"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
 	fieldNameMap["overridden"] = "Overridden"
-	fields["bypass_fragment_cache"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
-	fieldNameMap["bypass_fragment_cache"] = "BypassFragmentCache"
 	fields["icmp_error_reply"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
 	fieldNameMap["icmp_error_reply"] = "IcmpErrorReply"
 	fields["icmp_first_packet"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
@@ -214143,10 +215676,60 @@ func ProjectIpAddressAllocationListResultBindingType() vapiBindings_.BindingType
 func ProjectIpAddressAllocationStatusBindingType() vapiBindings_.BindingType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
+	fields["allocation_ips"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["allocation_ips"] = "AllocationIps"
+	fields["error_message"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["error_message"] = "ErrorMessage"
 	fields["ip_allocation_status"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["ip_allocation_status"] = "IpAllocationStatus"
+	fields["last_update_time"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["last_update_time"] = "LastUpdateTime"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.project_ip_address_allocation_status", fields, reflect.TypeOf(ProjectIpAddressAllocationStatus{}), fieldNameMap, validators)
+}
+
+func ProjectIpAddressAllocationStatusEntryBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["allocation_ips"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["allocation_ips"] = "AllocationIps"
+	fields["error_message"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["error_message"] = "ErrorMessage"
+	fields["ip_allocation_status"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["ip_allocation_status"] = "IpAllocationStatus"
+	fields["last_update_time"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["last_update_time"] = "LastUpdateTime"
+	fields["allocation_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["allocation_path"] = "AllocationPath"
+	fields["ip_address_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["ip_address_type"] = "IpAddressType"
+	fields["ip_block"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["ip_block"] = "IpBlock"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.project_ip_address_allocation_status_entry", fields, reflect.TypeOf(ProjectIpAddressAllocationStatusEntry{}), fieldNameMap, validators)
+}
+
+func ProjectIpAddressAllocationStatusListResultBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["_links"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(ResourceLinkBindingType), reflect.TypeOf([]ResourceLink{})))
+	fieldNameMap["_links"] = "Links"
+	fields["_schema"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["_schema"] = "Schema"
+	fields["_self"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(SelfResourceLinkBindingType))
+	fieldNameMap["_self"] = "Self"
+	fields["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["cursor"] = "Cursor"
+	fields["result_count"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["result_count"] = "ResultCount"
+	fields["sort_ascending"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["sort_ascending"] = "SortAscending"
+	fields["sort_by"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["sort_by"] = "SortBy"
+	fields["results"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(ProjectIpAddressAllocationStatusEntryBindingType), reflect.TypeOf([]ProjectIpAddressAllocationStatusEntry{})))
+	fieldNameMap["results"] = "Results"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.project_ip_address_allocation_status_list_result", fields, reflect.TypeOf(ProjectIpAddressAllocationStatusListResult{}), fieldNameMap, validators)
 }
 
 func ProjectIpAddressBlockStateBindingType() vapiBindings_.BindingType {
@@ -217282,6 +218865,8 @@ func ResourceLinkBindingType() vapiBindings_.BindingType {
 func ResourceObjectBindingType() vapiBindings_.BindingType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
+	fields["consumers"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["consumers"] = "Consumers"
 	fields["include_children"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
 	fieldNameMap["include_children"] = "IncludeChildren"
 	fields["resource_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
@@ -218469,10 +220054,23 @@ func RouteControllerRouteMapBindingType() vapiBindings_.BindingType {
 	fieldNameMap["marked_for_delete"] = "MarkedForDelete"
 	fields["overridden"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
 	fieldNameMap["overridden"] = "Overridden"
+	fields["default_entry"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(RouteControllerRouteMapDefaultEntryBindingType))
+	fieldNameMap["default_entry"] = "DefaultEntry"
 	fields["entries"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(RouteControllerRouteMapEntryBindingType), reflect.TypeOf([]RouteControllerRouteMapEntry{})))
 	fieldNameMap["entries"] = "Entries"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.route_controller_route_map", fields, reflect.TypeOf(RouteControllerRouteMap{}), fieldNameMap, validators)
+}
+
+func RouteControllerRouteMapDefaultEntryBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["action"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["action"] = "Action"
+	fields["set"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(RouteControllerRouteMapEntrySetBindingType))
+	fieldNameMap["set"] = "Set"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.route_controller_route_map_default_entry", fields, reflect.TypeOf(RouteControllerRouteMapDefaultEntry{}), fieldNameMap, validators)
 }
 
 func RouteControllerRouteMapEntryBindingType() vapiBindings_.BindingType {
@@ -221126,6 +222724,8 @@ func SegmentPortStateBindingType() vapiBindings_.BindingType {
 	fieldNameMap["duplicate_bindings"] = "DuplicateBindings"
 	fields["external_address_binding"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(PolicyVpcLogPortEipBindingBindingType))
 	fieldNameMap["external_address_binding"] = "ExternalAddressBinding"
+	fields["ip_address_bindings"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(IpAddressBindingEntryBindingType), reflect.TypeOf([]IpAddressBindingEntry{})))
+	fieldNameMap["ip_address_bindings"] = "IpAddressBindings"
 	fields["real_time_eth_config_state"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["real_time_eth_config_state"] = "RealTimeEthConfigState"
 	fields["realized_bindings"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(AddressBindingEntryBindingType), reflect.TypeOf([]AddressBindingEntry{})))
@@ -224327,6 +225927,21 @@ func ShaVodapAlarmMonitorConfigBindingType() vapiBindings_.BindingType {
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.sha_vodap_alarm_monitor_config", fields, reflect.TypeOf(ShaVodapAlarmMonitorConfig{}), fieldNameMap, validators)
 }
 
+func ShaVpcPrivateLinkStatsMonitorConfigBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["check_interval"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["check_interval"] = "CheckInterval"
+	fields["enable"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["enable"] = "Enable"
+	fields["metric_categories"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(ShaMetricCategoryConfigBindingType), reflect.TypeOf([]ShaMetricCategoryConfig{})))
+	fieldNameMap["metric_categories"] = "MetricCategories"
+	fields["resource_type"] = vapiBindings_.NewStringType()
+	fieldNameMap["resource_type"] = "ResourceType"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.sha_vpc_private_link_stats_monitor_config", fields, reflect.TypeOf(ShaVpcPrivateLinkStatsMonitorConfig{}), fieldNameMap, validators)
+}
+
 func ShareBindingType() vapiBindings_.BindingType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
@@ -224476,8 +226091,6 @@ func SharedResourceBindingType() vapiBindings_.BindingType {
 	fieldNameMap["marked_for_delete"] = "MarkedForDelete"
 	fields["overridden"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
 	fieldNameMap["overridden"] = "Overridden"
-	fields["permitted_consumer_types"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
-	fieldNameMap["permitted_consumer_types"] = "PermittedConsumerTypes"
 	fields["resource_objects"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(ResourceObjectBindingType), reflect.TypeOf([]ResourceObject{})))
 	fieldNameMap["resource_objects"] = "ResourceObjects"
 	fields["share_shared_with"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
@@ -225229,7 +226842,7 @@ func SpanMemberBindingType() vapiBindings_.BindingType {
 	fieldNameMap["display_name"] = "DisplayName"
 	fields["external_id"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["external_id"] = "ExternalId"
-	fields["member_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fields["member_type"] = vapiBindings_.NewStringType()
 	fieldNameMap["member_type"] = "MemberType"
 	fields["vCenter_server_ip"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["vCenter_server_ip"] = "VCenterServerIp"
@@ -225256,7 +226869,7 @@ func SpanMembersListResultBindingType() vapiBindings_.BindingType {
 	fieldNameMap["sort_by"] = "SortBy"
 	fields["network_stack"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["network_stack"] = "NetworkStack"
-	fields["results"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(SpanMemberBindingType), reflect.TypeOf([]SpanMember{})))
+	fields["results"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewDynamicStructType([]vapiBindings_.ReferenceType{vapiBindings_.NewReferenceType(SpanMemberBindingType)}), reflect.TypeOf([]*vapiData_.StructValue{})))
 	fieldNameMap["results"] = "Results"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.span_members_list_result", fields, reflect.TypeOf(SpanMembersListResult{}), fieldNameMap, validators)
@@ -225560,6 +227173,23 @@ func StandaloneHostIdfwConfigurationBindingType() vapiBindings_.BindingType {
 	fieldNameMap["idfw_enabled"] = "IdfwEnabled"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.standalone_host_idfw_configuration", fields, reflect.TypeOf(StandaloneHostIdfwConfiguration{}), fieldNameMap, validators)
+}
+
+func StandaloneSpanMemberBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["host_transport_node_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["host_transport_node_path"] = "HostTransportNodePath"
+	fields["display_name"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["display_name"] = "DisplayName"
+	fields["external_id"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["external_id"] = "ExternalId"
+	fields["member_type"] = vapiBindings_.NewStringType()
+	fieldNameMap["member_type"] = "MemberType"
+	fields["vCenter_server_ip"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["vCenter_server_ip"] = "VCenterServerIp"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.standalone_span_member", fields, reflect.TypeOf(StandaloneSpanMember{}), fieldNameMap, validators)
 }
 
 func StandardHostSwitchBindingType() vapiBindings_.BindingType {
@@ -226830,6 +228460,93 @@ func SubnetExtraConfigBindingType() vapiBindings_.BindingType {
 	fieldNameMap["config_pair"] = "ConfigPair"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.subnet_extra_config", fields, reflect.TypeOf(SubnetExtraConfig{}), fieldNameMap, validators)
+}
+
+func SubnetPortAddressAllocationsBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["ips"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(SubnetPortIpAllocationBindingType), reflect.TypeOf([]SubnetPortIpAllocation{})))
+	fieldNameMap["ips"] = "Ips"
+	fields["mac"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(SubnetPortMacAllocationBindingType))
+	fieldNameMap["mac"] = "Mac"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.subnet_port_address_allocations", fields, reflect.TypeOf(SubnetPortAddressAllocations{}), fieldNameMap, validators)
+}
+
+func SubnetPortAddressAssignmentBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["ip_configs"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(SubnetPortIpConfigBindingType), reflect.TypeOf([]SubnetPortIpConfig{})))
+	fieldNameMap["ip_configs"] = "IpConfigs"
+	fields["mac"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(SubnetPortMacAssignmentBindingType))
+	fieldNameMap["mac"] = "Mac"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.subnet_port_address_assignment", fields, reflect.TypeOf(SubnetPortAddressAssignment{}), fieldNameMap, validators)
+}
+
+func SubnetPortIpAllocationBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["allocation_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["allocation_path"] = "AllocationPath"
+	fields["ip_address"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["ip_address"] = "IpAddress"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.subnet_port_ip_allocation", fields, reflect.TypeOf(SubnetPortIpAllocation{}), fieldNameMap, validators)
+}
+
+func SubnetPortIpConfigBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["ip_address"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["ip_address"] = "IpAddress"
+	fields["ip_allocation_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["ip_allocation_type"] = "IpAllocationType"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.subnet_port_ip_config", fields, reflect.TypeOf(SubnetPortIpConfig{}), fieldNameMap, validators)
+}
+
+func SubnetPortMacAllocationBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["address"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["address"] = "Address"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.subnet_port_mac_allocation", fields, reflect.TypeOf(SubnetPortMacAllocation{}), fieldNameMap, validators)
+}
+
+func SubnetPortMacAssignmentBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["address"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["address"] = "Address"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.subnet_port_mac_assignment", fields, reflect.TypeOf(SubnetPortMacAssignment{}), fieldNameMap, validators)
+}
+
+func SubnetPortStateBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["attachment"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(SegmentPortAttachmentStateBindingType))
+	fieldNameMap["attachment"] = "Attachment"
+	fields["discovered_bindings"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(AddressBindingEntryBindingType), reflect.TypeOf([]AddressBindingEntry{})))
+	fieldNameMap["discovered_bindings"] = "DiscoveredBindings"
+	fields["duplicate_bindings"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(DuplicateAddressBindingEntryBindingType), reflect.TypeOf([]DuplicateAddressBindingEntry{})))
+	fieldNameMap["duplicate_bindings"] = "DuplicateBindings"
+	fields["external_address_binding"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(PolicyVpcLogPortEipBindingBindingType))
+	fieldNameMap["external_address_binding"] = "ExternalAddressBinding"
+	fields["ip_address_bindings"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(IpAddressBindingEntryBindingType), reflect.TypeOf([]IpAddressBindingEntry{})))
+	fieldNameMap["ip_address_bindings"] = "IpAddressBindings"
+	fields["real_time_eth_config_state"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["real_time_eth_config_state"] = "RealTimeEthConfigState"
+	fields["realized_bindings"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(AddressBindingEntryBindingType), reflect.TypeOf([]AddressBindingEntry{})))
+	fieldNameMap["realized_bindings"] = "RealizedBindings"
+	fields["transport_node_ids"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["transport_node_ids"] = "TransportNodeIds"
+	fields["address_allocations"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(SubnetPortAddressAllocationsBindingType))
+	fieldNameMap["address_allocations"] = "AddressAllocations"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.subnet_port_state", fields, reflect.TypeOf(SubnetPortState{}), fieldNameMap, validators)
 }
 
 func SubnetProfilesBindingType() vapiBindings_.BindingType {
@@ -228301,6 +230018,52 @@ func Tier0InterfacePimConfigBindingType() vapiBindings_.BindingType {
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.tier0_interface_pim_config", fields, reflect.TypeOf(Tier0InterfacePimConfig{}), fieldNameMap, validators)
 }
 
+func Tier0InterfaceStateBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["display_name"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["display_name"] = "DisplayName"
+	fields["edge_paths"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["edge_paths"] = "EdgePaths"
+	fields["interface_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["interface_type"] = "InterfaceType"
+	fields["interface_uuid"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["interface_uuid"] = "InterfaceUuid"
+	fields["ip_addresses"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["ip_addresses"] = "IpAddresses"
+	fields["mac_addresses"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["mac_addresses"] = "MacAddresses"
+	fields["router_component_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["router_component_type"] = "RouterComponentType"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.tier0_interface_state", fields, reflect.TypeOf(Tier0InterfaceState{}), fieldNameMap, validators)
+}
+
+func Tier0InterfaceStateListResultBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["_links"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(ResourceLinkBindingType), reflect.TypeOf([]ResourceLink{})))
+	fieldNameMap["_links"] = "Links"
+	fields["_schema"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["_schema"] = "Schema"
+	fields["_self"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(SelfResourceLinkBindingType))
+	fieldNameMap["_self"] = "Self"
+	fields["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["cursor"] = "Cursor"
+	fields["result_count"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["result_count"] = "ResultCount"
+	fields["sort_ascending"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["sort_ascending"] = "SortAscending"
+	fields["sort_by"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["sort_by"] = "SortBy"
+	fields["logical_router_uuid"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["logical_router_uuid"] = "LogicalRouterUuid"
+	fields["results"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(Tier0InterfaceStateBindingType), reflect.TypeOf([]Tier0InterfaceState{})))
+	fieldNameMap["results"] = "Results"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.tier0_interface_state_list_result", fields, reflect.TypeOf(Tier0InterfaceStateListResult{}), fieldNameMap, validators)
+}
+
 func Tier0ListResultBindingType() vapiBindings_.BindingType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
@@ -228978,6 +230741,52 @@ func Tier1InterfaceListResultBindingType() vapiBindings_.BindingType {
 	fieldNameMap["results"] = "Results"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.tier1_interface_list_result", fields, reflect.TypeOf(Tier1InterfaceListResult{}), fieldNameMap, validators)
+}
+
+func Tier1InterfaceStateBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["display_name"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["display_name"] = "DisplayName"
+	fields["edge_paths"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["edge_paths"] = "EdgePaths"
+	fields["interface_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["interface_type"] = "InterfaceType"
+	fields["interface_uuid"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["interface_uuid"] = "InterfaceUuid"
+	fields["ip_addresses"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["ip_addresses"] = "IpAddresses"
+	fields["mac_addresses"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["mac_addresses"] = "MacAddresses"
+	fields["router_component_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["router_component_type"] = "RouterComponentType"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.tier1_interface_state", fields, reflect.TypeOf(Tier1InterfaceState{}), fieldNameMap, validators)
+}
+
+func Tier1InterfaceStateListResultBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["_links"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(ResourceLinkBindingType), reflect.TypeOf([]ResourceLink{})))
+	fieldNameMap["_links"] = "Links"
+	fields["_schema"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["_schema"] = "Schema"
+	fields["_self"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(SelfResourceLinkBindingType))
+	fieldNameMap["_self"] = "Self"
+	fields["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["cursor"] = "Cursor"
+	fields["result_count"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["result_count"] = "ResultCount"
+	fields["sort_ascending"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["sort_ascending"] = "SortAscending"
+	fields["sort_by"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["sort_by"] = "SortBy"
+	fields["logical_router_uuid"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["logical_router_uuid"] = "LogicalRouterUuid"
+	fields["results"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(Tier1InterfaceStateBindingType), reflect.TypeOf([]Tier1InterfaceState{})))
+	fieldNameMap["results"] = "Results"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.tier1_interface_state_list_result", fields, reflect.TypeOf(Tier1InterfaceStateListResult{}), fieldNameMap, validators)
 }
 
 func Tier1ListResultBindingType() vapiBindings_.BindingType {
@@ -231531,8 +233340,8 @@ func TransitGatewayAttachmentStatisticsBindingType() vapiBindings_.BindingType {
 func TransitGatewayAttachmentStatusResultBindingType() vapiBindings_.BindingType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
-	fields["path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	fieldNameMap["path"] = "Path"
+	fields["last_update_timestamp"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["last_update_timestamp"] = "LastUpdateTimestamp"
 	fields["provider_auto_snat_ip"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["provider_auto_snat_ip"] = "ProviderAutoSnatIp"
 	fields["provider_auto_snat_status"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
@@ -231819,6 +233628,130 @@ func TransitGatewayBgpRoutingConfigBindingType() vapiBindings_.BindingType {
 	fieldNameMap["route_redistribution_config"] = "RouteRedistributionConfig"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.transit_gateway_bgp_routing_config", fields, reflect.TypeOf(TransitGatewayBgpRoutingConfig{}), fieldNameMap, validators)
+}
+
+func TransitGatewayHostSwitchBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["host_switch_id"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["host_switch_id"] = "HostSwitchId"
+	fields["host_switch_name"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["host_switch_name"] = "HostSwitchName"
+	fields["is_default"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["is_default"] = "IsDefault"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.transit_gateway_host_switch", fields, reflect.TypeOf(TransitGatewayHostSwitch{}), fieldNameMap, validators)
+}
+
+func TransitGatewayHostSwitchClusterSpanBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["span_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["span_path"] = "SpanPath"
+	fields["type"] = vapiBindings_.NewStringType()
+	fieldNameMap["type"] = "Type_"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.transit_gateway_host_switch_cluster_span", fields, reflect.TypeOf(TransitGatewayHostSwitchClusterSpan{}), fieldNameMap, validators)
+}
+
+func TransitGatewayHostSwitchListResultBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["_links"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(ResourceLinkBindingType), reflect.TypeOf([]ResourceLink{})))
+	fieldNameMap["_links"] = "Links"
+	fields["_schema"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["_schema"] = "Schema"
+	fields["_self"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(SelfResourceLinkBindingType))
+	fieldNameMap["_self"] = "Self"
+	fields["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["cursor"] = "Cursor"
+	fields["result_count"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["result_count"] = "ResultCount"
+	fields["sort_ascending"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["sort_ascending"] = "SortAscending"
+	fields["sort_by"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["sort_by"] = "SortBy"
+	fields["results"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(TransitGatewayHostSwitchBindingType), reflect.TypeOf([]TransitGatewayHostSwitch{})))
+	fieldNameMap["results"] = "Results"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.transit_gateway_host_switch_list_result", fields, reflect.TypeOf(TransitGatewayHostSwitchListResult{}), fieldNameMap, validators)
+}
+
+func TransitGatewayHostSwitchRetrieveRequestBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["span"] = vapiBindings_.NewOptionalType(vapiBindings_.NewDynamicStructType([]vapiBindings_.ReferenceType{vapiBindings_.NewReferenceType(TransitGatewayHostSwitchSpanBindingType)}))
+	fieldNameMap["span"] = "Span"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.transit_gateway_host_switch_retrieve_request", fields, reflect.TypeOf(TransitGatewayHostSwitchRetrieveRequest{}), fieldNameMap, validators)
+}
+
+func TransitGatewayHostSwitchSpanBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["type"] = vapiBindings_.NewStringType()
+	fieldNameMap["type"] = "Type_"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.transit_gateway_host_switch_span", fields, reflect.TypeOf(TransitGatewayHostSwitchSpan{}), fieldNameMap, validators)
+}
+
+func TransitGatewayHostSwitchZoneSpanBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["use_default_zones"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["use_default_zones"] = "UseDefaultZones"
+	fields["zone_external_ids"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["zone_external_ids"] = "ZoneExternalIds"
+	fields["type"] = vapiBindings_.NewStringType()
+	fieldNameMap["type"] = "Type_"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.transit_gateway_host_switch_zone_span", fields, reflect.TypeOf(TransitGatewayHostSwitchZoneSpan{}), fieldNameMap, validators)
+}
+
+func TransitGatewayInterfaceStateBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["display_name"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["display_name"] = "DisplayName"
+	fields["edge_paths"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["edge_paths"] = "EdgePaths"
+	fields["interface_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["interface_type"] = "InterfaceType"
+	fields["interface_uuid"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["interface_uuid"] = "InterfaceUuid"
+	fields["ip_addresses"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["ip_addresses"] = "IpAddresses"
+	fields["mac_addresses"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["mac_addresses"] = "MacAddresses"
+	fields["router_component_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["router_component_type"] = "RouterComponentType"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.transit_gateway_interface_state", fields, reflect.TypeOf(TransitGatewayInterfaceState{}), fieldNameMap, validators)
+}
+
+func TransitGatewayInterfaceStateListResultBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["_links"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(ResourceLinkBindingType), reflect.TypeOf([]ResourceLink{})))
+	fieldNameMap["_links"] = "Links"
+	fields["_schema"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["_schema"] = "Schema"
+	fields["_self"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(SelfResourceLinkBindingType))
+	fieldNameMap["_self"] = "Self"
+	fields["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["cursor"] = "Cursor"
+	fields["result_count"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["result_count"] = "ResultCount"
+	fields["sort_ascending"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["sort_ascending"] = "SortAscending"
+	fields["sort_by"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["sort_by"] = "SortBy"
+	fields["logical_router_uuid"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["logical_router_uuid"] = "LogicalRouterUuid"
+	fields["results"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(TransitGatewayInterfaceStateBindingType), reflect.TypeOf([]TransitGatewayInterfaceState{})))
+	fieldNameMap["results"] = "Results"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.transit_gateway_interface_state_list_result", fields, reflect.TypeOf(TransitGatewayInterfaceStateListResult{}), fieldNameMap, validators)
 }
 
 func TransitGatewayListResultBindingType() vapiBindings_.BindingType {
@@ -233887,6 +235820,23 @@ func ValueConstraintExpressionBindingType() vapiBindings_.BindingType {
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.value_constraint_expression", fields, reflect.TypeOf(ValueConstraintExpression{}), fieldNameMap, validators)
 }
 
+func VcClusterSpanMemberBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["host_transport_collection_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["host_transport_collection_path"] = "HostTransportCollectionPath"
+	fields["display_name"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["display_name"] = "DisplayName"
+	fields["external_id"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["external_id"] = "ExternalId"
+	fields["member_type"] = vapiBindings_.NewStringType()
+	fieldNameMap["member_type"] = "MemberType"
+	fields["vCenter_server_ip"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["vCenter_server_ip"] = "VCenterServerIp"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.vc_cluster_span_member", fields, reflect.TypeOf(VcClusterSpanMember{}), fieldNameMap, validators)
+}
+
 func Vdl2CountersBindingType() vapiBindings_.BindingType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
@@ -235268,6 +237218,8 @@ func VirtualNetworkServiceNodeBindingType() vapiBindings_.BindingType {
 	fieldNameMap["host_info"] = "HostInfo"
 	fields["node_cluster_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["node_cluster_path"] = "NodeClusterPath"
+	fields["peer_node_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["peer_node_path"] = "PeerNodePath"
 	fields["uptime"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
 	fieldNameMap["uptime"] = "Uptime"
 	var validators = []vapiBindings_.Validator{}
@@ -235640,6 +237592,8 @@ func VnsNodeStatusBindingType() vapiBindings_.BindingType {
 	fieldNameMap := make(map[string]string)
 	fields["high_availability_status"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["high_availability_status"] = "HighAvailabilityStatus"
+	fields["service_ports"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(VnsServicePortBindingType), reflect.TypeOf([]VnsServicePort{})))
+	fieldNameMap["service_ports"] = "ServicePorts"
 	fields["vns_node_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["vns_node_path"] = "VnsNodePath"
 	var validators = []vapiBindings_.Validator{}
@@ -235668,6 +237622,21 @@ func VnsServiceClusterStatusBindingType() vapiBindings_.BindingType {
 	fieldNameMap["service_cluster_id"] = "ServiceClusterId"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.vns_service_cluster_status", fields, reflect.TypeOf(VnsServiceClusterStatus{}), fieldNameMap, validators)
+}
+
+func VnsServicePortBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["child_port_vlan"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["child_port_vlan"] = "ChildPortVlan"
+	fields["parent_port_id"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["parent_port_id"] = "ParentPortId"
+	fields["port_id"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["port_id"] = "PortId"
+	fields["port_ips"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["port_ips"] = "PortIps"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.vns_service_port", fields, reflect.TypeOf(VnsServicePort{}), fieldNameMap, validators)
 }
 
 func VodapGlobalCollectorBindingType() vapiBindings_.BindingType {
@@ -236481,6 +238450,52 @@ func VpcIntentRealizationStatusBindingType() vapiBindings_.BindingType {
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.vpc_intent_realization_status", fields, reflect.TypeOf(VpcIntentRealizationStatus{}), fieldNameMap, validators)
 }
 
+func VpcInterfaceStateBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["display_name"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["display_name"] = "DisplayName"
+	fields["edge_paths"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["edge_paths"] = "EdgePaths"
+	fields["interface_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["interface_type"] = "InterfaceType"
+	fields["interface_uuid"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["interface_uuid"] = "InterfaceUuid"
+	fields["ip_addresses"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["ip_addresses"] = "IpAddresses"
+	fields["mac_addresses"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["mac_addresses"] = "MacAddresses"
+	fields["router_component_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["router_component_type"] = "RouterComponentType"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.vpc_interface_state", fields, reflect.TypeOf(VpcInterfaceState{}), fieldNameMap, validators)
+}
+
+func VpcInterfaceStateListResultBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["_links"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(ResourceLinkBindingType), reflect.TypeOf([]ResourceLink{})))
+	fieldNameMap["_links"] = "Links"
+	fields["_schema"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["_schema"] = "Schema"
+	fields["_self"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(SelfResourceLinkBindingType))
+	fieldNameMap["_self"] = "Self"
+	fields["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["cursor"] = "Cursor"
+	fields["result_count"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["result_count"] = "ResultCount"
+	fields["sort_ascending"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["sort_ascending"] = "SortAscending"
+	fields["sort_by"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["sort_by"] = "SortBy"
+	fields["logical_router_uuid"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["logical_router_uuid"] = "LogicalRouterUuid"
+	fields["results"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(VpcInterfaceStateBindingType), reflect.TypeOf([]VpcInterfaceState{})))
+	fieldNameMap["results"] = "Results"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.vpc_interface_state_list_result", fields, reflect.TypeOf(VpcInterfaceStateListResult{}), fieldNameMap, validators)
+}
+
 func VpcIpAddressBindingType() vapiBindings_.BindingType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
@@ -236599,10 +238614,60 @@ func VpcIpAddressAllocationListResultBindingType() vapiBindings_.BindingType {
 func VpcIpAddressAllocationStatusBindingType() vapiBindings_.BindingType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
+	fields["allocation_ips"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["allocation_ips"] = "AllocationIps"
+	fields["error_message"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["error_message"] = "ErrorMessage"
 	fields["ip_allocation_status"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["ip_allocation_status"] = "IpAllocationStatus"
+	fields["last_update_time"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["last_update_time"] = "LastUpdateTime"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.vpc_ip_address_allocation_status", fields, reflect.TypeOf(VpcIpAddressAllocationStatus{}), fieldNameMap, validators)
+}
+
+func VpcIpAddressAllocationStatusEntryBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["allocation_ips"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["allocation_ips"] = "AllocationIps"
+	fields["error_message"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["error_message"] = "ErrorMessage"
+	fields["ip_allocation_status"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["ip_allocation_status"] = "IpAllocationStatus"
+	fields["last_update_time"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["last_update_time"] = "LastUpdateTime"
+	fields["allocation_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["allocation_path"] = "AllocationPath"
+	fields["ip_address_type"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["ip_address_type"] = "IpAddressType"
+	fields["ip_block"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["ip_block"] = "IpBlock"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.vpc_ip_address_allocation_status_entry", fields, reflect.TypeOf(VpcIpAddressAllocationStatusEntry{}), fieldNameMap, validators)
+}
+
+func VpcIpAddressAllocationStatusListResultBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["_links"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(ResourceLinkBindingType), reflect.TypeOf([]ResourceLink{})))
+	fieldNameMap["_links"] = "Links"
+	fields["_schema"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["_schema"] = "Schema"
+	fields["_self"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(SelfResourceLinkBindingType))
+	fieldNameMap["_self"] = "Self"
+	fields["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["cursor"] = "Cursor"
+	fields["result_count"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
+	fieldNameMap["result_count"] = "ResultCount"
+	fields["sort_ascending"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
+	fieldNameMap["sort_ascending"] = "SortAscending"
+	fields["sort_by"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["sort_by"] = "SortBy"
+	fields["results"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(VpcIpAddressAllocationStatusEntryBindingType), reflect.TypeOf([]VpcIpAddressAllocationStatusEntry{})))
+	fieldNameMap["results"] = "Results"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.vpc_ip_address_allocation_status_list_result", fields, reflect.TypeOf(VpcIpAddressAllocationStatusListResult{}), fieldNameMap, validators)
 }
 
 func VpcIpAddressBlockBindingType() vapiBindings_.BindingType {
@@ -237514,6 +239579,8 @@ func VpcSubnetPortBindingType() vapiBindings_.BindingType {
 	fieldNameMap["source_site_id"] = "SourceSiteId"
 	fields["tofu_version"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
 	fieldNameMap["tofu_version"] = "TofuVersion"
+	fields["address_assignment"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(SubnetPortAddressAssignmentBindingType))
+	fieldNameMap["address_assignment"] = "AddressAssignment"
 	fields["dns_hostname"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["dns_hostname"] = "DnsHostname"
 	fields["external_address_binding"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(ExternalAddressBindingBindingType))

@@ -19,12 +19,6 @@ import (
 	"reflect"
 )
 
-// Possible value for ``source`` of method Statistics#get.
-const Statistics_GET_SOURCE_REALTIME = "realtime"
-
-// Possible value for ``source`` of method Statistics#get.
-const Statistics_GET_SOURCE_CACHED = "cached"
-
 func statisticsGetInputType() vapiBindings_.StructType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)
@@ -32,22 +26,10 @@ func statisticsGetInputType() vapiBindings_.StructType {
 	fields["enforcementpoint_id"] = vapiBindings_.NewStringType()
 	fields["virtual_network_service_cluster_id"] = vapiBindings_.NewStringType()
 	fields["virtual_network_service_node_id"] = vapiBindings_.NewStringType()
-	fields["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	fields["included_fields"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	fields["page_size"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
-	fields["sort_ascending"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
-	fields["sort_by"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	fields["source"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["site_id"] = "SiteId"
 	fieldNameMap["enforcementpoint_id"] = "EnforcementpointId"
 	fieldNameMap["virtual_network_service_cluster_id"] = "VirtualNetworkServiceClusterId"
 	fieldNameMap["virtual_network_service_node_id"] = "VirtualNetworkServiceNodeId"
-	fieldNameMap["cursor"] = "Cursor"
-	fieldNameMap["included_fields"] = "IncludedFields"
-	fieldNameMap["page_size"] = "PageSize"
-	fieldNameMap["sort_ascending"] = "SortAscending"
-	fieldNameMap["sort_by"] = "SortBy"
-	fieldNameMap["source"] = "Source"
 	var validators = []vapiBindings_.Validator{}
 	return vapiBindings_.NewStructType("operation-input", fields, reflect.TypeOf(vapiData_.StructValue{}), fieldNameMap, validators)
 }
@@ -69,32 +51,14 @@ func statisticsGetRestMetadata() vapiProtocol_.OperationRestMetadata {
 	fields["enforcementpoint_id"] = vapiBindings_.NewStringType()
 	fields["virtual_network_service_cluster_id"] = vapiBindings_.NewStringType()
 	fields["virtual_network_service_node_id"] = vapiBindings_.NewStringType()
-	fields["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	fields["included_fields"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	fields["page_size"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
-	fields["sort_ascending"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
-	fields["sort_by"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	fields["source"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["site_id"] = "SiteId"
 	fieldNameMap["enforcementpoint_id"] = "EnforcementpointId"
 	fieldNameMap["virtual_network_service_cluster_id"] = "VirtualNetworkServiceClusterId"
 	fieldNameMap["virtual_network_service_node_id"] = "VirtualNetworkServiceNodeId"
-	fieldNameMap["cursor"] = "Cursor"
-	fieldNameMap["included_fields"] = "IncludedFields"
-	fieldNameMap["page_size"] = "PageSize"
-	fieldNameMap["sort_ascending"] = "SortAscending"
-	fieldNameMap["sort_by"] = "SortBy"
-	fieldNameMap["source"] = "Source"
-	paramsTypeMap["cursor"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	paramsTypeMap["enforcementpoint_id"] = vapiBindings_.NewStringType()
-	paramsTypeMap["sort_ascending"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
-	paramsTypeMap["included_fields"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	paramsTypeMap["virtual_network_service_node_id"] = vapiBindings_.NewStringType()
 	paramsTypeMap["site_id"] = vapiBindings_.NewStringType()
 	paramsTypeMap["virtual_network_service_cluster_id"] = vapiBindings_.NewStringType()
-	paramsTypeMap["sort_by"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	paramsTypeMap["source"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
-	paramsTypeMap["page_size"] = vapiBindings_.NewOptionalType(vapiBindings_.NewIntegerType())
 	paramsTypeMap["siteId"] = vapiBindings_.NewStringType()
 	paramsTypeMap["enforcementpointId"] = vapiBindings_.NewStringType()
 	paramsTypeMap["virtualNetworkServiceClusterId"] = vapiBindings_.NewStringType()
@@ -103,12 +67,6 @@ func statisticsGetRestMetadata() vapiProtocol_.OperationRestMetadata {
 	pathParams["virtual_network_service_cluster_id"] = "virtualNetworkServiceClusterId"
 	pathParams["virtual_network_service_node_id"] = "virtualNetworkServiceNodeId"
 	pathParams["site_id"] = "siteId"
-	queryParams["cursor"] = "cursor"
-	queryParams["sort_ascending"] = "sort_ascending"
-	queryParams["included_fields"] = "included_fields"
-	queryParams["sort_by"] = "sort_by"
-	queryParams["source"] = "source"
-	queryParams["page_size"] = "page_size"
 	resultHeaders := map[string]string{}
 	errorHeaders := map[string]map[string]string{}
 	return vapiProtocol_.NewOperationRestMetadata(

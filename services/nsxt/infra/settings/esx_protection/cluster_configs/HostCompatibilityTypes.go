@@ -28,6 +28,9 @@ const HostCompatibility_LIST_STATUS_PARTIALLY_COMPATIBLE = "PARTIALLY_COMPATIBLE
 // Possible value for ``status`` of method HostCompatibility#list.
 const HostCompatibility_LIST_STATUS_INCOMPATIBLE = "INCOMPATIBLE"
 
+// Possible value for ``status`` of method HostCompatibility#list.
+const HostCompatibility_LIST_STATUS_UNAVAILABLE = "UNAVAILABLE"
+
 func hostCompatibilityListInputType() vapiBindings_.StructType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)

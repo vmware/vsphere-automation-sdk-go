@@ -21,11 +21,16 @@ const _ = vapiCore_.SupportedByRuntimeVersion2
 
 type BgpRouteTableClient interface {
 
-	// Returns the BGP routing table entries from the specified virtual network appliance node for the given route controller. The virtual_network_appliance_path must be specified to identify the target node.
+	// Returns the BGP routing table entries from the specified virtual network appliance node for the given route controller. The virtual_network_appliance_path must be specified to identify the target node. Results are paginated. When more entries are available, the response contains a cursor; pass it in the cursor query parameter to retrieve the next page.
 	//
 	// @param routeControllerIdParam (required)
 	// @param virtualNetworkAppliancePathParam Policy path of virtual network appliance to retrieve BGP routes from. (required)
+	// @param cursorParam Opaque cursor to be used for getting next page of records (supplied by current result page) (optional)
+	// @param includedFieldsParam Note - this parameter currently only works when used with the search APIs /policy/api/v1/search/query and /policy/api/v1/search/dsl. It is ignored for other list APIs. (optional)
 	// @param networkPrefixParam Network address filter parameter (optional)
+	// @param pageSizeParam Maximum number of results to return in this page (server may return fewer) (optional, default to 1000)
+	// @param sortAscendingParam If true, results are sorted in ascending order (optional)
+	// @param sortByParam Field by which records are sorted (optional)
 	// @return com.vmware.nsx_policy.model.BgpRIBListResult
 	//
 	// @throws InvalidRequest  Bad Request, Precondition Failed
@@ -34,7 +39,7 @@ type BgpRouteTableClient interface {
 	// @throws ServiceUnavailable  Service Unavailable
 	// @throws InternalServerError  Internal Server Error
 	// @throws NotFound  Not Found
-	List(routeControllerIdParam string, virtualNetworkAppliancePathParam string, networkPrefixParam *string) (nsx_policyModel.BgpRIBListResult, error)
+	List(routeControllerIdParam string, virtualNetworkAppliancePathParam string, cursorParam *string, includedFieldsParam *string, networkPrefixParam *string, pageSizeParam *int64, sortAscendingParam *bool, sortByParam *string) (nsx_policyModel.BgpRIBListResult, error)
 }
 
 type bgpRouteTableClient struct {
@@ -62,7 +67,7 @@ func (bIface *bgpRouteTableClient) GetErrorBindingType(errorName string) vapiBin
 	return vapiStdErrors_.ERROR_BINDINGS_MAP[errorName]
 }
 
-func (bIface *bgpRouteTableClient) List(routeControllerIdParam string, virtualNetworkAppliancePathParam string, networkPrefixParam *string) (nsx_policyModel.BgpRIBListResult, error) {
+func (bIface *bgpRouteTableClient) List(routeControllerIdParam string, virtualNetworkAppliancePathParam string, cursorParam *string, includedFieldsParam *string, networkPrefixParam *string, pageSizeParam *int64, sortAscendingParam *bool, sortByParam *string) (nsx_policyModel.BgpRIBListResult, error) {
 	typeConverter := bIface.connector.TypeConverter()
 	executionContext := bIface.connector.NewExecutionContext()
 	operationRestMetaData := bgpRouteTableListRestMetadata()
@@ -72,7 +77,12 @@ func (bIface *bgpRouteTableClient) List(routeControllerIdParam string, virtualNe
 	sv := vapiBindings_.NewStructValueBuilder(bgpRouteTableListInputType(), typeConverter)
 	sv.AddStructField("RouteControllerId", routeControllerIdParam)
 	sv.AddStructField("VirtualNetworkAppliancePath", virtualNetworkAppliancePathParam)
+	sv.AddStructField("Cursor", cursorParam)
+	sv.AddStructField("IncludedFields", includedFieldsParam)
 	sv.AddStructField("NetworkPrefix", networkPrefixParam)
+	sv.AddStructField("PageSize", pageSizeParam)
+	sv.AddStructField("SortAscending", sortAscendingParam)
+	sv.AddStructField("SortBy", sortByParam)
 	inputDataValue, inputError := sv.GetStructValue()
 	if inputError != nil {
 		var emptyOutput nsx_policyModel.BgpRIBListResult
