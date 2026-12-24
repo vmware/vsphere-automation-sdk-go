@@ -28,6 +28,9 @@ const ClusterCompatibility_LIST_STATUS_PARTIALLY_COMPATIBLE = "PARTIALLY_COMPATI
 // Possible value for ``status`` of method ClusterCompatibility#list.
 const ClusterCompatibility_LIST_STATUS_INCOMPATIBLE = "INCOMPATIBLE"
 
+// Possible value for ``status`` of method ClusterCompatibility#list.
+const ClusterCompatibility_LIST_STATUS_UNAVAILABLE = "UNAVAILABLE"
+
 func clusterCompatibilityListInputType() vapiBindings_.StructType {
 	fields := make(map[string]vapiBindings_.BindingType)
 	fieldNameMap := make(map[string]string)

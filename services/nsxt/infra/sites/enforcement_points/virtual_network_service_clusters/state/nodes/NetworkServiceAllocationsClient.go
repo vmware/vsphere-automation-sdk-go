@@ -4,10 +4,10 @@
 
 // Auto generated code. DO NOT EDIT.
 
-// Interface file for service: AllocatedServices
+// Interface file for service: NetworkServiceAllocations
 // Used by client-side stubs.
 
-package virtual_network_service_clusters
+package nodes
 
 import (
 	vapiStdErrors_ "github.com/vmware/vsphere-automation-sdk-go/lib/vapi/std/errors"
@@ -19,13 +19,14 @@ import (
 
 const _ = vapiCore_.SupportedByRuntimeVersion2
 
-type AllocatedServicesClient interface {
+type NetworkServiceAllocationsClient interface {
 
-	// Returns a paginated list of resources (e.g. VPCs, Transit Gateways) allocated across all VNS nodes in the given VNS cluster, along with the services running for each resource. Backs the \"Allocated Services\" drill-down table on the VNS cluster monitoring dashboard.
+	// Returns a paginated list of resources (e.g. VPCs, Transit Gateways) allocated on the given VNS node, along with the services running for each resource. Backs the \"Allocated Services\" drill-down table on the VNS node monitoring dashboard.
 	//
 	// @param siteIdParam (required)
 	// @param enforcementpointIdParam (required)
 	// @param virtualNetworkServiceClusterIdParam (required)
+	// @param virtualNetworkServiceNodeIdParam (required)
 	// @param cursorParam Opaque cursor to be used for getting next page of records (supplied by current result page) (optional)
 	// @param includeConflictsParam If true, resources currently in a sandboxed state due to federation conflicts will be included in the list results alongside active intent. Sandboxed resources will have has_conflict=true in the response. Applicable on LM only. On FNS, all resources including conflicting ones are always returned regardless of this parameter. Default is false. (optional, default to false)
 	// @param includeMarkForDeleteObjectsParam If true, resources that are marked for deletion will be included in the results. By default, these resources are not included. (optional, default to false)
@@ -45,45 +46,46 @@ type AllocatedServicesClient interface {
 	// @throws ServiceUnavailable  Service Unavailable
 	// @throws InternalServerError  Internal Server Error
 	// @throws NotFound  Not Found
-	List(siteIdParam string, enforcementpointIdParam string, virtualNetworkServiceClusterIdParam string, cursorParam *string, includeConflictsParam *bool, includeMarkForDeleteObjectsParam *bool, includedFieldsParam *string, networkServiceClusterPathParam *string, networkServiceClusterTypeParam *string, pageSizeParam *int64, sortAscendingParam *bool, sortByParam *string, transitGatewayPathParam *string, vpcPathParam *string) (nsx_policyModel.NetworkServiceAllocationListResult, error)
+	List(siteIdParam string, enforcementpointIdParam string, virtualNetworkServiceClusterIdParam string, virtualNetworkServiceNodeIdParam string, cursorParam *string, includeConflictsParam *bool, includeMarkForDeleteObjectsParam *bool, includedFieldsParam *string, networkServiceClusterPathParam *string, networkServiceClusterTypeParam *string, pageSizeParam *int64, sortAscendingParam *bool, sortByParam *string, transitGatewayPathParam *string, vpcPathParam *string) (nsx_policyModel.NetworkServiceAllocationListResult, error)
 }
 
-type allocatedServicesClient struct {
+type networkServiceAllocationsClient struct {
 	connector           vapiProtocolClient_.Connector
 	interfaceDefinition vapiCore_.InterfaceDefinition
 	errorsBindingMap    map[string]vapiBindings_.BindingType
 }
 
-func NewAllocatedServicesClient(connector vapiProtocolClient_.Connector) *allocatedServicesClient {
-	interfaceIdentifier := vapiCore_.NewInterfaceIdentifier("com.vmware.nsx_policy.global_infra.sites.enforcement_points.virtual_network_service_clusters.allocated_services")
+func NewNetworkServiceAllocationsClient(connector vapiProtocolClient_.Connector) *networkServiceAllocationsClient {
+	interfaceIdentifier := vapiCore_.NewInterfaceIdentifier("com.vmware.nsx_policy.infra.sites.enforcement_points.virtual_network_service_clusters.state.nodes.network_service_allocations")
 	methodIdentifiers := map[string]vapiCore_.MethodIdentifier{
 		"list": vapiCore_.NewMethodIdentifier(interfaceIdentifier, "list"),
 	}
 	interfaceDefinition := vapiCore_.NewInterfaceDefinition(interfaceIdentifier, methodIdentifiers)
 	errorsBindingMap := make(map[string]vapiBindings_.BindingType)
 
-	aIface := allocatedServicesClient{interfaceDefinition: interfaceDefinition, errorsBindingMap: errorsBindingMap, connector: connector}
-	return &aIface
+	nIface := networkServiceAllocationsClient{interfaceDefinition: interfaceDefinition, errorsBindingMap: errorsBindingMap, connector: connector}
+	return &nIface
 }
 
-func (aIface *allocatedServicesClient) GetErrorBindingType(errorName string) vapiBindings_.BindingType {
-	if entry, ok := aIface.errorsBindingMap[errorName]; ok {
+func (nIface *networkServiceAllocationsClient) GetErrorBindingType(errorName string) vapiBindings_.BindingType {
+	if entry, ok := nIface.errorsBindingMap[errorName]; ok {
 		return entry
 	}
 	return vapiStdErrors_.ERROR_BINDINGS_MAP[errorName]
 }
 
-func (aIface *allocatedServicesClient) List(siteIdParam string, enforcementpointIdParam string, virtualNetworkServiceClusterIdParam string, cursorParam *string, includeConflictsParam *bool, includeMarkForDeleteObjectsParam *bool, includedFieldsParam *string, networkServiceClusterPathParam *string, networkServiceClusterTypeParam *string, pageSizeParam *int64, sortAscendingParam *bool, sortByParam *string, transitGatewayPathParam *string, vpcPathParam *string) (nsx_policyModel.NetworkServiceAllocationListResult, error) {
-	typeConverter := aIface.connector.TypeConverter()
-	executionContext := aIface.connector.NewExecutionContext()
-	operationRestMetaData := allocatedServicesListRestMetadata()
+func (nIface *networkServiceAllocationsClient) List(siteIdParam string, enforcementpointIdParam string, virtualNetworkServiceClusterIdParam string, virtualNetworkServiceNodeIdParam string, cursorParam *string, includeConflictsParam *bool, includeMarkForDeleteObjectsParam *bool, includedFieldsParam *string, networkServiceClusterPathParam *string, networkServiceClusterTypeParam *string, pageSizeParam *int64, sortAscendingParam *bool, sortByParam *string, transitGatewayPathParam *string, vpcPathParam *string) (nsx_policyModel.NetworkServiceAllocationListResult, error) {
+	typeConverter := nIface.connector.TypeConverter()
+	executionContext := nIface.connector.NewExecutionContext()
+	operationRestMetaData := networkServiceAllocationsListRestMetadata()
 	executionContext.SetConnectionMetadata(vapiCore_.RESTMetadataKey, operationRestMetaData)
 	executionContext.SetConnectionMetadata(vapiCore_.ResponseTypeKey, vapiCore_.NewResponseType(true, false))
 
-	sv := vapiBindings_.NewStructValueBuilder(allocatedServicesListInputType(), typeConverter)
+	sv := vapiBindings_.NewStructValueBuilder(networkServiceAllocationsListInputType(), typeConverter)
 	sv.AddStructField("SiteId", siteIdParam)
 	sv.AddStructField("EnforcementpointId", enforcementpointIdParam)
 	sv.AddStructField("VirtualNetworkServiceClusterId", virtualNetworkServiceClusterIdParam)
+	sv.AddStructField("VirtualNetworkServiceNodeId", virtualNetworkServiceNodeIdParam)
 	sv.AddStructField("Cursor", cursorParam)
 	sv.AddStructField("IncludeConflicts", includeConflictsParam)
 	sv.AddStructField("IncludeMarkForDeleteObjects", includeMarkForDeleteObjectsParam)
@@ -101,16 +103,16 @@ func (aIface *allocatedServicesClient) List(siteIdParam string, enforcementpoint
 		return emptyOutput, vapiBindings_.VAPIerrorsToError(inputError)
 	}
 
-	methodResult := aIface.connector.GetApiProvider().Invoke("com.vmware.nsx_policy.global_infra.sites.enforcement_points.virtual_network_service_clusters.allocated_services", "list", inputDataValue, executionContext)
+	methodResult := nIface.connector.GetApiProvider().Invoke("com.vmware.nsx_policy.infra.sites.enforcement_points.virtual_network_service_clusters.state.nodes.network_service_allocations", "list", inputDataValue, executionContext)
 	var emptyOutput nsx_policyModel.NetworkServiceAllocationListResult
 	if methodResult.IsSuccess() {
-		output, errorInOutput := typeConverter.ConvertToGolang(methodResult.Output(), AllocatedServicesListOutputType())
+		output, errorInOutput := typeConverter.ConvertToGolang(methodResult.Output(), NetworkServiceAllocationsListOutputType())
 		if errorInOutput != nil {
 			return emptyOutput, vapiBindings_.VAPIerrorsToError(errorInOutput)
 		}
 		return output.(nsx_policyModel.NetworkServiceAllocationListResult), nil
 	} else {
-		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), aIface.GetErrorBindingType(methodResult.Error().Name()))
+		methodError, errorInError := typeConverter.ConvertToGolang(methodResult.Error(), nIface.GetErrorBindingType(methodResult.Error().Name()))
 		if errorInError != nil {
 			return emptyOutput, vapiBindings_.VAPIerrorsToError(errorInError)
 		}

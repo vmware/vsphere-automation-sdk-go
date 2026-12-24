@@ -21,7 +21,7 @@ const _ = vapiCore_.SupportedByRuntimeVersion2
 
 type StateClient interface {
 
-	// Get the transit gateway's runtime state that includes the transport node and the HA details, if applicable. For a transit gateway with services placed on Virtual Network Service (VNS) nodes, the high availability status of each VNS node is returned in vns_cluster_status, grouped by service cluster.
+	// Get the transit gateway's runtime state that includes the transport node and the HA details, if applicable. For a transit gateway with services placed on Virtual Network Service (VNS) nodes, the high availability status of each VNS node is returned in vns_service_cluster_status, grouped by service cluster.
 	//
 	// @param orgIdParam (required)
 	// @param projectIdParam (required)

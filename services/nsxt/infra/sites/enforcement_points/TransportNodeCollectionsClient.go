@@ -50,7 +50,9 @@ type TransportNodeCollectionsClient interface {
 	// @throws NotFound  Not Found
 	Get(siteIdParam string, enforcementpointIdParam string, transportNodeCollectionIdParam string) (nsx_policyModel.HostTransportNodeCollection, error)
 
-	// This API configures a compute collection for security. In the request body, specify a Transport Node Collection with only the ID of the target compute collection meant for security. Specifically, a Transport Node Profile ID should not be specified. This API will define a system-generated security Transport Node Profile and apply it on the compute collection to create the Transport Node Collection.
+	//
+	//
+	// Deprecated: This API element is deprecated.
 	//
 	// @param siteIdParam (required)
 	// @param enforcementpointIdParam (required)

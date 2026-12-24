@@ -21,18 +21,12 @@ const _ = vapiCore_.SupportedByRuntimeVersion2
 
 type StatisticsClient interface {
 
-	// Returns statistics for a VNS node. source=realtime is the default: it queries the node's host for service traffic counters and control connection status. Resource usage is not returned by the realtime query. source=cached reads the host's latest available periodic report without contacting the host. It can return service traffic counters, control connection status, and CPU, memory, connection pool, and file system usage. Unavailable metrics are omitted. Realtime and cached metrics are not mixed in one response. Collection of uptime, disk totals, and per-core utilization is deferred. These fields are defined in the schema but are omitted from current node responses. The example response illustrates the full API contract with sample values, including fields whose collection is deferred. last_update_timestamp is the query time for realtime statistics or the time the host produced the periodic report for cached statistics, in milliseconds since the Unix epoch. It is omitted when no statistics are returned or the report timestamp is unavailable.
+	// Returns statistics for a VNS node from the host's latest available periodic report, without contacting the host. It can return service traffic counters, control connection status, and CPU, memory, connection pool, and file system usage. Unavailable metrics are omitted. Uptime, disk totals, and per-core utilization are omitted when unavailable. The example response illustrates the API contract with sample values. last_update_timestamp is the time the host produced the periodic report, in milliseconds since the Unix epoch. It is omitted when no statistics are returned or the report timestamp is unavailable.
 	//
 	// @param siteIdParam (required)
 	// @param enforcementpointIdParam (required)
 	// @param virtualNetworkServiceClusterIdParam (required)
 	// @param virtualNetworkServiceNodeIdParam (required)
-	// @param cursorParam Opaque cursor to be used for getting next page of records (supplied by current result page) (optional)
-	// @param includedFieldsParam Note - this parameter currently only works when used with the search APIs /policy/api/v1/search/query and /policy/api/v1/search/dsl. It is ignored for other list APIs. (optional)
-	// @param pageSizeParam Maximum number of results to return in this page (server may return fewer) (optional, default to 1000)
-	// @param sortAscendingParam If true, results are sorted in ascending order (optional)
-	// @param sortByParam Field by which records are sorted (optional)
-	// @param sourceParam Selects realtime or cached statistics. The default is realtime. For node statistics, realtime queries the host for traffic counters and control connection status. Cached statistics use the latest available periodic report without contacting the host and can also include CPU, memory, connection pool, and file system usage. The two sources are not mixed in one response. Cluster statistics collection is not yet implemented. (optional)
 	// @return com.vmware.nsx_policy.model.NetworkServiceNodeStatistics
 	//
 	// @throws InvalidRequest  Bad Request, Precondition Failed
@@ -41,7 +35,7 @@ type StatisticsClient interface {
 	// @throws ServiceUnavailable  Service Unavailable
 	// @throws InternalServerError  Internal Server Error
 	// @throws NotFound  Not Found
-	Get(siteIdParam string, enforcementpointIdParam string, virtualNetworkServiceClusterIdParam string, virtualNetworkServiceNodeIdParam string, cursorParam *string, includedFieldsParam *string, pageSizeParam *int64, sortAscendingParam *bool, sortByParam *string, sourceParam *string) (nsx_policyModel.NetworkServiceNodeStatistics, error)
+	Get(siteIdParam string, enforcementpointIdParam string, virtualNetworkServiceClusterIdParam string, virtualNetworkServiceNodeIdParam string) (nsx_policyModel.NetworkServiceNodeStatistics, error)
 }
 
 type statisticsClient struct {
@@ -69,7 +63,7 @@ func (sIface *statisticsClient) GetErrorBindingType(errorName string) vapiBindin
 	return vapiStdErrors_.ERROR_BINDINGS_MAP[errorName]
 }
 
-func (sIface *statisticsClient) Get(siteIdParam string, enforcementpointIdParam string, virtualNetworkServiceClusterIdParam string, virtualNetworkServiceNodeIdParam string, cursorParam *string, includedFieldsParam *string, pageSizeParam *int64, sortAscendingParam *bool, sortByParam *string, sourceParam *string) (nsx_policyModel.NetworkServiceNodeStatistics, error) {
+func (sIface *statisticsClient) Get(siteIdParam string, enforcementpointIdParam string, virtualNetworkServiceClusterIdParam string, virtualNetworkServiceNodeIdParam string) (nsx_policyModel.NetworkServiceNodeStatistics, error) {
 	typeConverter := sIface.connector.TypeConverter()
 	executionContext := sIface.connector.NewExecutionContext()
 	operationRestMetaData := statisticsGetRestMetadata()
@@ -81,12 +75,6 @@ func (sIface *statisticsClient) Get(siteIdParam string, enforcementpointIdParam 
 	sv.AddStructField("EnforcementpointId", enforcementpointIdParam)
 	sv.AddStructField("VirtualNetworkServiceClusterId", virtualNetworkServiceClusterIdParam)
 	sv.AddStructField("VirtualNetworkServiceNodeId", virtualNetworkServiceNodeIdParam)
-	sv.AddStructField("Cursor", cursorParam)
-	sv.AddStructField("IncludedFields", includedFieldsParam)
-	sv.AddStructField("PageSize", pageSizeParam)
-	sv.AddStructField("SortAscending", sortAscendingParam)
-	sv.AddStructField("SortBy", sortByParam)
-	sv.AddStructField("Source", sourceParam)
 	inputDataValue, inputError := sv.GetStructValue()
 	if inputError != nil {
 		var emptyOutput nsx_policyModel.NetworkServiceNodeStatistics

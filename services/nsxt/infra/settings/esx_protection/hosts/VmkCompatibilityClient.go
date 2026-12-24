@@ -21,7 +21,7 @@ const _ = vapiCore_.SupportedByRuntimeVersion2
 
 type VmkCompatibilityClient interface {
 
-	// Returns the ESX protection compatibility status for each VMkernel interface on the specified host. A VMK is INCOMPATIBLE if it is not connected to the default TCP/IP stack, is connected to a VSS, is on a VDS not used during host-prep, or is on a host version older than 9.2. All applicable reasons are included when status is INCOMPATIBLE. Supports filtering by VMK status via the status query parameter.
+	// Returns the ESX protection compatibility status for each VMkernel interface on the specified host. A VMK is INCOMPATIBLE if it is not connected to the default TCP/IP stack, is connected to a VSS, is on a VDS not used during host-prep, or is on a host version older than 9.1.3. All applicable reasons are included when status is INCOMPATIBLE. Supports filtering by VMK status via the status query parameter.
 	//
 	// @param hostExternalIdParam Host external ID (required)
 	// @param cursorParam Opaque cursor to be used for getting next page of records (supplied by current result page) (optional)
