@@ -39558,12 +39558,10 @@ type DnsService struct {
 	// Intent objects are not directly deleted from the system when a delete is invoked on them. They are marked for deletion and only when all the realized entities for that intent object get deleted, the intent object is deleted. Objects that are marked for deletion are not returned in GET call. One can use the search API to get these objects.
 	MarkedForDelete *bool
 	// Global intent objects cannot be modified locally by the user. However, certain global intent objects can be overridden locally by use of this property. In such cases, the overridden local values take precedence over the globally defined values for the properties.
-	Overridden *bool
-	// Policy paths to project-level IpAddressAllocation objects providing the listener IP addresses for this DNS service. VPC workloads send DNS queries to these IPs. At least one entry is required. Maximum of two entries are allowed. If two IpAddressAllocation objects are provided, one must be IPv4 and one must be IPv6.
-	AllocatedListenerIps []string
-	ForwarderConfig      *DnsServiceForwarderConfig
-	// Policy path to the transit gateway providing north-south connectivity. The DNS service listener IPs are reachable by VPC workloads through this transit gateway.
-	TransitGateway *string
+	Overridden      *bool
+	ForwarderConfig *DnsServiceForwarderConfig
+	// List of attached Transit Gateways through which this DNS Service is reachable. Each attachment pairs a Transit Gateway with the service IPs exposed on it. Only one entry is supported.
+	ServiceAttachments []DnsServiceAttachment
 }
 
 func (s *DnsService) GetType__() vapiBindings_.BindingType {
@@ -39575,6 +39573,29 @@ func (s *DnsService) GetDataValue__() (vapiData_.DataValue, []error) {
 	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
 	if err != nil {
 		vapiLog_.Errorf("Error in ConvertToVapi for DnsService._GetDataValue method - %s",
+			vapiBindings_.VAPIerrorsToError(err).Error())
+		return nil, err
+	}
+	return dataVal, nil
+}
+
+// Defines a Transit Gateway through which a DNS service is reachable.
+type DnsServiceAttachment struct {
+	// Policy paths to project-level IpAddressAllocation objects providing the service IP addresses for this DNS service. Used both as DNS listener IPs and as source IPs for query forwarding. VPC workloads send DNS queries to these IPs. At least one entry is required. Maximum of two entries are allowed. If two IpAddressAllocation objects are provided, one must be IPv4 and one must be IPv6.
+	AllocatedIps []string
+	// Policy path to the transit gateway providing north-south connectivity. The DNS service listener IPs are reachable by VPC workloads through this transit gateway.
+	TransitGateway *string
+}
+
+func (s *DnsServiceAttachment) GetType__() vapiBindings_.BindingType {
+	return DnsServiceAttachmentBindingType()
+}
+
+func (s *DnsServiceAttachment) GetDataValue__() (vapiData_.DataValue, []error) {
+	typeConverter := vapiBindings_.NewTypeConverter()
+	dataVal, err := typeConverter.ConvertToVapi(s, s.GetType__())
+	if err != nil {
+		vapiLog_.Errorf("Error in ConvertToVapi for DnsServiceAttachment._GetDataValue method - %s",
 			vapiBindings_.VAPIerrorsToError(err).Error())
 		return nil, err
 	}
@@ -62558,7 +62579,7 @@ type InfraSecurityConfig struct {
 	ResourceType *string
 	// Opaque identifiers meaningful to the API user
 	Tags []Tag
-	// When this flag is set to true, NSX will periodically check if any of the appliance certificates used for NSX internal communications are about to expire. If any are due to expire, new certificates will be created and installed automatically. If not provided, this defaults to true.
+	// This legacy flag controls Java-based automatic renewal of appliance certificates used for NSX internal communications. It defaults to false and cannot be set to true, because self-signed certificates are now rotated automatically by NSX; a request that sets it to true is rejected. It may be set to false.
 	AutomaticApplianceCertificateRenewalEnabled *bool
 	// The number of days before certificate expiration that NSX will automatically renew expiring appliance certificates. By default, this is 31 days. format: int32
 	AutomaticApplianceCertificateRenewalLeadTime *int64
@@ -142623,6 +142644,21 @@ type VirtualNetworkServiceClusterMember struct {
 	//
 	//  Current connectivity status of the VNS node.
 	ConnectivityStatus *string
+	// Possible values are:
+	//
+	// * VirtualNetworkServiceClusterMember#VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_SUCCESS
+	// * VirtualNetworkServiceClusterMember#VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_IN_PROGRESS
+	// * VirtualNetworkServiceClusterMember#VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_ERROR
+	// * VirtualNetworkServiceClusterMember#VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_UNKNOWN
+	// * VirtualNetworkServiceClusterMember#VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_UNINITIALIZED
+	// * VirtualNetworkServiceClusterMember#VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_SANDBOXED_REALIZATION_PENDING
+	// * VirtualNetworkServiceClusterMember#VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_CONFLICT_REALIZATION_PENDING
+	// * VirtualNetworkServiceClusterMember#VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_DOWN
+	// * VirtualNetworkServiceClusterMember#VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_DEGRAGED
+	// * VirtualNetworkServiceClusterMember#VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_DISABLED
+	//
+	//  Consolidated status of the VNS node: its deployment lifecycle together with its operational status. It reads DEGRADED while the node is deployed but terminated, orphaned or inaccessible, and is the same value GET /infra/realized-state/status returns for the node path.
+	ConsolidatedStatus *string
 	DeploymentState    *VirtualNetworkServiceConfigurationState
 	// Hierarchical path identifier for the VNS node within the NSX policy tree structure.
 	NodePath *string
@@ -142634,6 +142670,16 @@ const VirtualNetworkServiceClusterMember_CONNECTIVITY_STATUS_UP = "UP"
 const VirtualNetworkServiceClusterMember_CONNECTIVITY_STATUS_DOWN = "DOWN"
 const VirtualNetworkServiceClusterMember_CONNECTIVITY_STATUS_DEGRADED = "DEGRADED"
 const VirtualNetworkServiceClusterMember_CONNECTIVITY_STATUS_UNKNOWN = "UNKNOWN"
+const VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_SUCCESS = "SUCCESS"
+const VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_IN_PROGRESS = "IN_PROGRESS"
+const VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_ERROR = "ERROR"
+const VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_UNKNOWN = "UNKNOWN"
+const VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_UNINITIALIZED = "UNINITIALIZED"
+const VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_SANDBOXED_REALIZATION_PENDING = "SANDBOXED_REALIZATION_PENDING"
+const VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_CONFLICT_REALIZATION_PENDING = "CONFLICT_REALIZATION_PENDING"
+const VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_DOWN = "DOWN"
+const VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_DEGRAGED = "DEGRAGED"
+const VirtualNetworkServiceClusterMember_CONSOLIDATED_STATUS_DISABLED = "DISABLED"
 
 func (s *VirtualNetworkServiceClusterMember) GetType__() vapiBindings_.BindingType {
 	return VirtualNetworkServiceClusterMemberBindingType()
@@ -142724,13 +142770,16 @@ func (s *VirtualNetworkServiceConfigurationError) GetDataValue__() (vapiData_.Da
 
 // Configuration state of the Virtual Network Service (VNS) node.
 type VirtualNetworkServiceConfigurationState struct {
-	// Array of configuration error details when deployment state indicates failure.
+	// Details of what is wrong with the node. For a failed deployment these are the failures raised for it. For an orphan or terminated node, or a deployed node that is degraded (for example inaccessible), this is the reason reported by its operational status, with the error code when there is one.
 	Details []VirtualNetworkServiceConfigurationError
 	// Possible values are:
 	//
 	// * VirtualNetworkServiceConfigurationState#VirtualNetworkServiceConfigurationState_STATE_DEPLOYMENT_IN_PROGRESS
 	// * VirtualNetworkServiceConfigurationState#VirtualNetworkServiceConfigurationState_STATE_SUCCESS
 	// * VirtualNetworkServiceConfigurationState#VirtualNetworkServiceConfigurationState_STATE_FAILED
+	// * VirtualNetworkServiceConfigurationState#VirtualNetworkServiceConfigurationState_STATE_ORPHAN
+	// * VirtualNetworkServiceConfigurationState#VirtualNetworkServiceConfigurationState_STATE_TERMINATED
+	// * VirtualNetworkServiceConfigurationState#VirtualNetworkServiceConfigurationState_STATE_PURGE
 	//
 	//  Current deployment state of the VNS node indicating success, failure, or progress status.
 	State *string
@@ -142739,6 +142788,9 @@ type VirtualNetworkServiceConfigurationState struct {
 const VirtualNetworkServiceConfigurationState_STATE_DEPLOYMENT_IN_PROGRESS = "DEPLOYMENT_IN_PROGRESS"
 const VirtualNetworkServiceConfigurationState_STATE_SUCCESS = "SUCCESS"
 const VirtualNetworkServiceConfigurationState_STATE_FAILED = "FAILED"
+const VirtualNetworkServiceConfigurationState_STATE_ORPHAN = "ORPHAN"
+const VirtualNetworkServiceConfigurationState_STATE_TERMINATED = "TERMINATED"
+const VirtualNetworkServiceConfigurationState_STATE_PURGE = "PURGE"
 
 func (s *VirtualNetworkServiceConfigurationState) GetType__() vapiBindings_.BindingType {
 	return VirtualNetworkServiceConfigurationStateBindingType()
@@ -142849,6 +142901,21 @@ type VirtualNetworkServiceNode struct {
 	//
 	//  Current connectivity status of the VNS node.
 	ConnectivityStatus *string
+	// Possible values are:
+	//
+	// * VirtualNetworkServiceNode#VirtualNetworkServiceNode_CONSOLIDATED_STATUS_SUCCESS
+	// * VirtualNetworkServiceNode#VirtualNetworkServiceNode_CONSOLIDATED_STATUS_IN_PROGRESS
+	// * VirtualNetworkServiceNode#VirtualNetworkServiceNode_CONSOLIDATED_STATUS_ERROR
+	// * VirtualNetworkServiceNode#VirtualNetworkServiceNode_CONSOLIDATED_STATUS_UNKNOWN
+	// * VirtualNetworkServiceNode#VirtualNetworkServiceNode_CONSOLIDATED_STATUS_UNINITIALIZED
+	// * VirtualNetworkServiceNode#VirtualNetworkServiceNode_CONSOLIDATED_STATUS_SANDBOXED_REALIZATION_PENDING
+	// * VirtualNetworkServiceNode#VirtualNetworkServiceNode_CONSOLIDATED_STATUS_CONFLICT_REALIZATION_PENDING
+	// * VirtualNetworkServiceNode#VirtualNetworkServiceNode_CONSOLIDATED_STATUS_DOWN
+	// * VirtualNetworkServiceNode#VirtualNetworkServiceNode_CONSOLIDATED_STATUS_DEGRAGED
+	// * VirtualNetworkServiceNode#VirtualNetworkServiceNode_CONSOLIDATED_STATUS_DISABLED
+	//
+	//  Consolidated status of the VNS node: its deployment lifecycle together with its operational status. It reads DEGRADED while the node is deployed but terminated, orphaned or inaccessible, and is the same value GET /infra/realized-state/status returns for the node path.
+	ConsolidatedStatus *string
 	DeploymentState    *VirtualNetworkServiceConfigurationState
 	HostInfo           *ServiceHost
 	// High availability group containing this VNS node. Present only when node is allocated for VPC services.
@@ -142863,6 +142930,16 @@ const VirtualNetworkServiceNode_CONNECTIVITY_STATUS_UP = "UP"
 const VirtualNetworkServiceNode_CONNECTIVITY_STATUS_DOWN = "DOWN"
 const VirtualNetworkServiceNode_CONNECTIVITY_STATUS_DEGRADED = "DEGRADED"
 const VirtualNetworkServiceNode_CONNECTIVITY_STATUS_UNKNOWN = "UNKNOWN"
+const VirtualNetworkServiceNode_CONSOLIDATED_STATUS_SUCCESS = "SUCCESS"
+const VirtualNetworkServiceNode_CONSOLIDATED_STATUS_IN_PROGRESS = "IN_PROGRESS"
+const VirtualNetworkServiceNode_CONSOLIDATED_STATUS_ERROR = "ERROR"
+const VirtualNetworkServiceNode_CONSOLIDATED_STATUS_UNKNOWN = "UNKNOWN"
+const VirtualNetworkServiceNode_CONSOLIDATED_STATUS_UNINITIALIZED = "UNINITIALIZED"
+const VirtualNetworkServiceNode_CONSOLIDATED_STATUS_SANDBOXED_REALIZATION_PENDING = "SANDBOXED_REALIZATION_PENDING"
+const VirtualNetworkServiceNode_CONSOLIDATED_STATUS_CONFLICT_REALIZATION_PENDING = "CONFLICT_REALIZATION_PENDING"
+const VirtualNetworkServiceNode_CONSOLIDATED_STATUS_DOWN = "DOWN"
+const VirtualNetworkServiceNode_CONSOLIDATED_STATUS_DEGRAGED = "DEGRAGED"
+const VirtualNetworkServiceNode_CONSOLIDATED_STATUS_DISABLED = "DISABLED"
 
 func (s *VirtualNetworkServiceNode) GetType__() vapiBindings_.BindingType {
 	return VirtualNetworkServiceNodeBindingType()
@@ -175363,14 +175440,23 @@ func DnsServiceBindingType() vapiBindings_.BindingType {
 	fieldNameMap["marked_for_delete"] = "MarkedForDelete"
 	fields["overridden"] = vapiBindings_.NewOptionalType(vapiBindings_.NewBooleanType())
 	fieldNameMap["overridden"] = "Overridden"
-	fields["allocated_listener_ips"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
-	fieldNameMap["allocated_listener_ips"] = "AllocatedListenerIps"
 	fields["forwarder_config"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(DnsServiceForwarderConfigBindingType))
 	fieldNameMap["forwarder_config"] = "ForwarderConfig"
+	fields["service_attachments"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewReferenceType(DnsServiceAttachmentBindingType), reflect.TypeOf([]DnsServiceAttachment{})))
+	fieldNameMap["service_attachments"] = "ServiceAttachments"
+	var validators = []vapiBindings_.Validator{}
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.dns_service", fields, reflect.TypeOf(DnsService{}), fieldNameMap, validators)
+}
+
+func DnsServiceAttachmentBindingType() vapiBindings_.BindingType {
+	fields := make(map[string]vapiBindings_.BindingType)
+	fieldNameMap := make(map[string]string)
+	fields["allocated_ips"] = vapiBindings_.NewOptionalType(vapiBindings_.NewListType(vapiBindings_.NewStringType(), reflect.TypeOf([]string{})))
+	fieldNameMap["allocated_ips"] = "AllocatedIps"
 	fields["transit_gateway"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["transit_gateway"] = "TransitGateway"
 	var validators = []vapiBindings_.Validator{}
-	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.dns_service", fields, reflect.TypeOf(DnsService{}), fieldNameMap, validators)
+	return vapiBindings_.NewStructType("com.vmware.nsx_policy.model.dns_service_attachment", fields, reflect.TypeOf(DnsServiceAttachment{}), fieldNameMap, validators)
 }
 
 func DnsServiceForwarderConfigBindingType() vapiBindings_.BindingType {
@@ -237091,6 +237177,8 @@ func VirtualNetworkServiceClusterMemberBindingType() vapiBindings_.BindingType {
 	fieldNameMap := make(map[string]string)
 	fields["connectivity_status"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["connectivity_status"] = "ConnectivityStatus"
+	fields["consolidated_status"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["consolidated_status"] = "ConsolidatedStatus"
 	fields["deployment_state"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(VirtualNetworkServiceConfigurationStateBindingType))
 	fieldNameMap["deployment_state"] = "DeploymentState"
 	fields["node_path"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
@@ -237212,6 +237300,8 @@ func VirtualNetworkServiceNodeBindingType() vapiBindings_.BindingType {
 	fieldNameMap["cluster_id"] = "ClusterId"
 	fields["connectivity_status"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
 	fieldNameMap["connectivity_status"] = "ConnectivityStatus"
+	fields["consolidated_status"] = vapiBindings_.NewOptionalType(vapiBindings_.NewStringType())
+	fieldNameMap["consolidated_status"] = "ConsolidatedStatus"
 	fields["deployment_state"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(VirtualNetworkServiceConfigurationStateBindingType))
 	fieldNameMap["deployment_state"] = "DeploymentState"
 	fields["host_info"] = vapiBindings_.NewOptionalType(vapiBindings_.NewReferenceType(ServiceHostBindingType))
