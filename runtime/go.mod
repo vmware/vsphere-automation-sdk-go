@@ -1,6 +1,6 @@
 module github.com/vmware/vsphere-automation-sdk-go/runtime
 
-go 1.17
+go 1.25.0
 
 require (
 	github.com/beevik/etree v1.1.0
@@ -11,7 +11,7 @@ require (
 	github.com/opentracing/opentracing-go v1.2.0
 	go.opentelemetry.io/otel v1.10.0
 	go.opentelemetry.io/otel/trace v1.10.0
-	golang.org/x/text v0.3.8
+	golang.org/x/text v0.39.0
 )
 
 require github.com/davecgh/go-spew v1.1.1 // indirect
